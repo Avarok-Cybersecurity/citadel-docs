@@ -51,10 +51,12 @@ jobs:
             fonts-crosextra-carlito
           soffice --version
       - uses: ./.github/actions/wasm-ship-tools
+        with:
+          directory: .
       - name: build the harness (release, with the in-process competitors) and the wasm artefacts
         run: |
           cargo build --release -p cdoc-bench --features competitors
-          scripts/build-wasm.sh "$RUNNER_TEMP/wasm"
+          env -u RUSTFLAGS scripts/build-wasm.sh "$RUNNER_TEMP/wasm"
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
       - name: corpus (the committed fixtures must be what the generator makes)

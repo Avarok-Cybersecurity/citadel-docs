@@ -9,7 +9,14 @@
 #     u64 client (scripts/check-wasm-migrate.mjs);
 #   - the default build ships as `full`: the same glue and the same exports. Not the same bytes:
 #     symbol hashes take the feature list, `default` included, and they order functions.
-# Prints `<name> <raw> <opt> <gzip> <brotli>` bytes per artefact to OUT/sizes.txt.
+# Prints `<name> <raw> <opt> <gzip> <brotli>` bytes per artefact to OUT/sizes.txt, and writes
+# OUT/PROVENANCE.json (scripts/wasm-provenance.mjs): commit, toolchain and each file's sha256.
+#
+# Reproducible: the compiler is rust-toolchain.toml's, wasm-bindgen Cargo.lock's, wasm-opt
+# scripts/wasm-tools.env's (any other is refused), and every absolute path rustc would write into
+# the binaries (this checkout, cargo's home, the target dir, the toolchain's std sources) is mapped
+# to a fixed label. So the same commit builds the same bytes wherever it is built: the UI's
+# scripts/build-cdoc-engine.mjs --check holds its vendored copy to exactly that.
 #
 #   CARGO_TARGET_DIR=<dir> scripts/build-wasm.sh OUT [--bless]
 # --bless rewrites the export snapshots instead of checking them (review the diff).
@@ -25,6 +32,28 @@ BLESS="${2:-}"
 for tool in wasm-bindgen wasm-opt node gzip brotli; do
   command -v "$tool" >/dev/null || die "$tool not found"
 done
+# The recipe's own flags: RUSTFLAGS or CARGO_ENCODED_RUSTFLAGS would replace them, and
+# RUSTUP_TOOLCHAIN would replace rust-toolchain.toml's compiler.
+for var in RUSTFLAGS CARGO_ENCODED_RUSTFLAGS RUSTUP_TOOLCHAIN; do
+  [ -z "${!var+set}" ] || die "$var is set; the shipped build takes its flags and compiler from this script (env -u $var)"
+done
+# shellcheck source=scripts/wasm-tools.env
+. scripts/wasm-tools.env
+OPT_VERSION="$(wasm-opt --version | awk '{ print $3 }')"
+[ "$OPT_VERSION" = "$WASM_OPT_VERSION" ] || die "wasm-opt $OPT_VERSION is not $WASM_OPT_VERSION (scripts/wasm-tools.env)"
+mkdir -p "$CARGO_TARGET_DIR"
+SYSROOT="$(rustc --print sysroot)"
+RUSTC_HASH="$(rustc -vV | sed -n 's/^commit-hash: //p')"
+[[ "$RUSTC_HASH" =~ ^[0-9a-f]{40}$ ]] || die "rustc -vV names no commit-hash"
+# Most specific last: rustc applies the last prefix that matches.
+REMAP=("$PWD=/citadel-docs" "${CARGO_HOME:-$HOME/.cargo}=/cargo" "$(cd "$CARGO_TARGET_DIR" && pwd)=/target" \
+  "$SYSROOT/lib/rustlib/src/rust=/rustc/$RUSTC_HASH")
+FLAGS=""
+for pair in "${REMAP[@]}"; do
+  [[ "$pair" != *[[:space:]]* ]] || die "'$pair' contains whitespace, which cargo would split"
+  FLAGS="$FLAGS --remap-path-prefix=$pair"
+done
+export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="${FLAGS# }"
 LOCK_BINDGEN="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)"
 CLI_BINDGEN="$(wasm-bindgen --version | awk '{ print $2 }')"
 [ "$LOCK_BINDGEN" = "$CLI_BINDGEN" ] || die "wasm-bindgen CLI $CLI_BINDGEN is not the crate $LOCK_BINDGEN"
@@ -73,4 +102,5 @@ cmp "$OUT/default/cdoc_wasm_full.js" "$OUT/cdoc_wasm_full.js" \
   || { echo "the default build's glue is not full's" >&2; status=1; }
 node scripts/wasm-surface.mjs "$OUT/default/cdoc_wasm_full_bg.wasm" | sed -n 's/^export //p' \
   | diff -u "$SURFACE/full.exports" - || { echo "the default build's exports are not full's" >&2; status=1; }
+node scripts/wasm-provenance.mjs "$OUT" "${REMAP[@]#*=}"
 exit $status
