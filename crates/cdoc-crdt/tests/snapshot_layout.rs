@@ -111,13 +111,13 @@ fn a_document_without_the_built_in_run_writes_every_style() {
     assert_eq!(to_model(&reload(&d)).unwrap(), to_model(&d).unwrap());
 }
 
-/// `"ab"` typed by client 1: header (kind 2), state vector, empty floor, the text section,
-/// one item (client index 0, clock gap 0, head 0: text with no origins, 2 chars, 2 bytes),
-/// no operations.
+/// `"ab"` typed by client 1: header (kind 2), state vector, empty floor, empty legacy
+/// frontier, the text section, one item (client index 0, clock gap 0, head 0 at byte 16: text
+/// with no origins, 2 chars, 2 bytes), no operations.
 fn ab() -> Vec<u8> {
     [
-        b"CDC\x02\x02".as_slice(),
-        &[1, 1, 2, 0, 2, b'a', b'b', 1, 0, 0, 0, 2, 2, 0],
+        b"CDC\x03\x02".as_slice(),
+        &[1, 1, 2, 0, 0, 2, b'a', b'b', 1, 0, 0, 0, 2, 2, 0],
     ]
     .concat()
 }
@@ -138,20 +138,20 @@ fn the_layout_is_the_documented_one_and_what_it_cannot_carry_is_refused_by_name(
     assert_eq!(load(&layout_1), Err(refused.clone()));
     assert_eq!(cdoc_crdt::snapshot_version(&layout_1), Err(refused));
     let mut high_bit = ab();
-    high_bit[15] = 0x80;
+    high_bit[16] = 0x80;
     assert!(matches!(load(&high_bit), Err(DecodeError::BadTag { .. })));
     // A left origin one unit before the first unit there is.
     let mut before_start = ab();
-    before_start[15] = 2 << 3;
-    before_start.insert(16, 1);
+    before_start[16] = 2 << 3;
+    before_start.insert(17, 1);
     assert_eq!(
         load(&before_start),
         Err(DecodeError::Inconsistent("an origin outside the snapshot"))
     );
     // A right origin past the last unit.
     let mut past_end = ab();
-    past_end[15] = 1 << 5;
-    past_end.insert(16, 0);
+    past_end[16] = 1 << 5;
+    past_end.insert(17, 0);
     assert_eq!(
         load(&past_end),
         Err(DecodeError::Inconsistent(

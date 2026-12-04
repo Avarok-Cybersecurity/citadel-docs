@@ -27,7 +27,7 @@ fn part_header(client: ClientId, first: u64, count: usize) -> usize {
 }
 
 pub(super) struct Chunks {
-    /// The header and the GC floor, which every chunk starts with.
+    /// The header, the GC floor and the legacy frontier, which every chunk starts with.
     prefix: Vec<u8>,
     max_bytes: usize,
     open: BTreeMap<ClientId, Part>,
@@ -37,10 +37,15 @@ pub(super) struct Chunks {
 }
 
 impl Chunks {
-    pub(super) fn new(floor: &StateVector, max_bytes: usize) -> Result<Self, ChunkError> {
+    pub(super) fn new(
+        floor: &StateVector,
+        legacy: &StateVector,
+        max_bytes: usize,
+    ) -> Result<Self, ChunkError> {
         let mut w = Writer::new();
         write_header(&mut w, KIND_UPDATE);
         floor.write(&mut w);
+        legacy.write(&mut w);
         let prefix = w.finish();
         let frame = prefix.len() + varint_len(0);
         if frame > max_bytes {

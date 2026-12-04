@@ -68,6 +68,9 @@ pub struct Doc {
     /// What garbage collection removed history below: a replica that does not hold all of it
     /// cannot take this replica's updates.
     pub(crate) floor: StateVector,
+    /// The legacy frontier: each client's operations below its clock here were written under
+    /// format version 2, and keep its order among concurrent inserts (`integrate.rs`).
+    pub(crate) legacy: StateVector,
     pub(crate) pending: Pending,
 }
 
@@ -88,6 +91,7 @@ impl Doc {
             delete_ranges: Vec::new(),
             delete_ops: Vec::new(),
             floor: StateVector::empty(),
+            legacy: StateVector::empty(),
             pending: Pending::new(),
         }
     }

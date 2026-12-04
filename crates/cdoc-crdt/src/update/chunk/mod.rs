@@ -73,7 +73,7 @@ impl Doc {
     ) -> Result<Vec<Vec<u8>>, ChunkError> {
         let full = self.encode_diff(remote);
         let decoded = decode(&full).expect("an update this replica encodes decodes");
-        let mut chunks = Chunks::new(&decoded.floor, max_bytes)?;
+        let mut chunks = Chunks::new(&decoded.floor, &decoded.legacy, max_bytes)?;
         let mut queues: Vec<(ClientId, VecDeque<(u64, Op<'_>)>)> = decoded
             .clients
             .into_iter()

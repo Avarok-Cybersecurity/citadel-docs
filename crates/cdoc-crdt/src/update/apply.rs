@@ -60,6 +60,8 @@ impl Doc {
         if forged {
             return Err(DecodeError::Inconsistent(NOT_BASE));
         }
+        // Before anything is integrated: which operations keep format 2's order is part of them.
+        self.legacy.raise(&decoded.legacy);
         let mut queues: BTreeMap<ClientId, Queue<'_>> = BTreeMap::new();
         for (client, ops) in std::mem::take(&mut self.pending.ops) {
             queues.entry(client).or_default().extend(ops);

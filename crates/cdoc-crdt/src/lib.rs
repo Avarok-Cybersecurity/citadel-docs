@@ -14,7 +14,11 @@
 //!
 //! # Sequence
 //!
-//! A YATA list CRDT with Yjs's conflict rule (`doc/integrate.rs`). Items are **runs**:
+//! A YATA list CRDT with Yjs's integration and one change to its conflict rule
+//! (`doc/integrate.rs`): of concurrent inserts at one place, the one that continues its own
+//! author's text goes first, then the lower client id (format 3; operations written under
+//! format 2 keep its client-id order). So two people typing at the end of one's word never
+//! interleave: the word goes on, and the other's text follows it. Items are **runs**:
 //! consecutive units from one client, each the left origin of the next, all sharing a right
 //! origin. Sequential typing extends the run in place (one item for a million characters); a
 //! run is split only when something lands inside it, and split pieces that are still chained
@@ -65,10 +69,13 @@
 //! the bytes. There are no floats anywhere: the [`codec`] refuses them.
 //!
 //! ```text
-//! header      := "CDC" 0x02  kind:u8           (0 = update, 2 = snapshot in layout 2; version 1
-//!                is refused by name, DecodeError::Version, and kind 1, a snapshot in layout
-//!                1, by DecodeError::SnapshotLayout)
-//! update      := header  floor:state_vector  n:varint client_ops{n}
+//! header      := "CDC" 0x03  kind:u8           (0 = update, 2 = snapshot in layout 2. Version 2
+//!                is read: it has no legacy field, and everything in it is legacy. Versions 1
+//!                and 4 on are refused by name, DecodeError::Version, and kind 1, a snapshot
+//!                in layout 1, by DecodeError::SnapshotLayout)
+//! update      := header  floor:state_vector  legacy:state_vector  n:varint client_ops{n}
+//!                (legacy: each client's operations below it were written under version 2,
+//!                and keep its order among concurrent inserts)
 //! client_ops  := client:varint first_clock:varint count:varint op{count}
 //!                (each op's clock is the previous op's clock plus its length)
 //! op          := head:u8 body                  (head & 7 is the tag)
@@ -90,7 +97,8 @@
 //! attr_key    := 0 name:str | 1 block:id field:str | 2 list:u8 element_id:bytes
 //!                (list 0 comments, 1 styles, 2 numbering definitions, 3 numbering instances)
 //! state_vector:= n:varint (client:varint next_clock:varint){n}, ascending clients
-//! snapshot    := header state_vector floor:state_vector text:bytes items:varint item*
+//! snapshot    := header state_vector floor:state_vector legacy:state_vector text:bytes
+//!                items:varint item*
 //!                ops:varint op_at*
 //! item, op_at := snapshot layout 2, documented where it is written: `snapshot/items.rs`
 //!                (items in document order, origins as distances in units, clocks as gaps)
@@ -130,3 +138,9 @@ pub use item::AtomKind;
 pub use marks::RunKey;
 pub use snapshot::{diff_snapshots, snapshot_version};
 pub use update::{update_writes, Applied, ChunkError, PendingLimits, UpdateWrites};
+
+/// The format version this build writes in every update and snapshot header (the oldest it
+/// still reads is [`OLDEST_READ_FORMAT_VERSION`]): what a relay labels the bytes it writes with.
+pub const FORMAT_VERSION: u8 = update::wire::VERSION;
+/// The oldest format version this build reads; its documents upgrade with nothing in them moving.
+pub const OLDEST_READ_FORMAT_VERSION: u8 = update::wire::VERSION_2;

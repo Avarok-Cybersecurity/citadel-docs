@@ -51,7 +51,8 @@ fn a_deletion_travels_once_to_whoever_lacks_it() {
         b.encode_diff(&a.state_vector()),
         a.encode_diff(&b.state_vector())
     );
-    assert_eq!(a.encode_diff(&b.state_vector()).len(), 7);
+    // Header 5, floor 1, legacy frontier 1, no clients 1.
+    assert_eq!(a.encode_diff(&b.state_vector()).len(), 8);
 }
 
 #[test]
@@ -85,11 +86,12 @@ fn other_format_versions_are_refused_loudly() {
     let d = churned(3);
     let update = d.encode_diff(&StateVector::empty());
     let snapshot = d.encode_snapshot();
-    assert_eq!(&update[..4], b"CDC\x02");
-    for version in [0, 1, 3, 255] {
+    assert_eq!(&update[..4], b"CDC\x03");
+    // 4 and later are written by newer builds, whose ordering this one does not know.
+    for version in [0, 1, 4, 255] {
         let refused = DecodeError::Version {
             found: version,
-            supported: 2,
+            supported: 3,
         };
         let mut fresh = Doc::new(ClientId(2));
         assert_eq!(
@@ -114,7 +116,7 @@ fn other_format_versions_are_refused_loudly() {
         Doc::new(ClientId(2)).apply_update(&v1, ROOM),
         Err(DecodeError::Version {
             found: 1,
-            supported: 2
+            supported: 3
         })
     );
 }
@@ -156,9 +158,9 @@ fn a_delete_with_touching_ranges_is_refused() {
     d.insert_text(0, "ab").unwrap();
     d.delete(0, 2).unwrap();
     let update = d.encode_diff(&StateVector::empty());
-    // Header, empty floor, one client (1, from clock 0, two ops): the tombstone of "ab", then
-    // a delete of one range (client 1, start 0, len 2).
-    let head = b"CDC\x02\x00\x00\x01\x01\x00\x02\x02\x02\x06".as_slice();
+    // Header, empty floor, empty legacy frontier, one client (1, from clock 0, two ops): the
+    // tombstone of "ab", then a delete of one range (client 1, start 0, len 2).
+    let head = b"CDC\x03\x00\x00\x00\x01\x01\x00\x02\x02\x02\x06".as_slice();
     assert_eq!(update, [head, &[1, 1, 0, 2]].concat());
     let touching = [head, &[2, 1, 0, 1, 1, 1, 1]].concat();
     assert_eq!(

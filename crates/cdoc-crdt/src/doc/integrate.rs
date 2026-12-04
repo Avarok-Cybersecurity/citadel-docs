@@ -3,9 +3,15 @@
 //! Items are placed with the YATA rule as Yjs implements it. Starting right of the left
 //! origin, scan towards the right origin; for each item `o` in the way:
 //!
-//! - `o` has the same left origin: concurrent inserts at the same place. The lower client id
-//!   goes first, so pass `o` if its client is lower; stop if it is higher and shares our right
-//!   origin too.
+//! - `o` has the same left origin: concurrent inserts at the same place. The one ranked lower
+//!   goes first, so pass `o` if it ranks lower; stop if it ranks higher and shares our right
+//!   origin too. Format 3 ranks first the insert that continues its own author's text (its
+//!   left origin is its author's), then by client id: so of two people typing at the end of
+//!   one person's word, that person's characters go on with the word and the other's follow
+//!   it, whichever client id is lower. Operations written under format 2 (below the legacy
+//!   frontier) rank by client id alone, as format 2 placed them, so upgrading a document moves
+//!   nothing in it. Either way the rank is a function of the item alone, so every replica
+//!   orders a place's concurrent inserts alike and the scan converges as Yjs's does.
 //! - `o`'s left origin lies inside the scanned stretch: `o` belongs to a subtree we are passing,
 //!   so pass it, unless its origin is among the items we have not committed to passing.
 //! - otherwise `o` was inserted further left than us: stop.
@@ -56,6 +62,14 @@ fn malformed(what: &'static str) -> DecodeError {
 }
 
 impl Doc {
+    /// Where an insert by `id` with left origin `origin_left` goes among concurrent inserts at
+    /// one place: lower first. See the module documentation.
+    fn rank(&self, id: Id, origin_left: Option<Id>) -> (bool, crate::id::ClientId) {
+        let continues =
+            origin_left.is_some_and(|o| o.client == id.client) && !self.legacy.contains(id);
+        (!continues, id.client)
+    }
+
     /// The first dependency of `op` this replica does not hold.
     pub(crate) fn missing_dep(&self, op: &Op<'_>) -> Option<Id> {
         op.first_missing(|id| self.has(id))
@@ -166,7 +180,7 @@ impl Doc {
             // `None`: stop before it. Sets are filled only once `o` is passed, so a scan that
             // stops at the first item (the common case) allocates nothing.
             let pass = if item.origin_left == origin_left {
-                if item.id.client < id.client {
+                if self.rank(item.id, origin_left) < self.rank(id, origin_left) {
                     Some(true)
                 } else if item.origin_right == origin_right {
                     None

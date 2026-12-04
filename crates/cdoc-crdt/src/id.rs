@@ -76,6 +76,15 @@ impl StateVector {
         self.0.iter().map(|(&c, &n)| (c, n))
     }
 
+    /// Raises each client's clock to `other`'s where that is greater.
+    pub(crate) fn raise(&mut self, other: &Self) {
+        for (client, next) in other.iter() {
+            if next > self.get(client) {
+                self.set(client, next);
+            }
+        }
+    }
+
     pub(crate) fn set(&mut self, client: ClientId, next: u64) {
         if next == 0 {
             self.0.remove(&client);

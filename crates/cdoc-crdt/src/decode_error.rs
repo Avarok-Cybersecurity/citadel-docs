@@ -33,14 +33,16 @@ pub enum DecodeError {
     /// The input does not start with this crate's magic.
     #[error("not a cdoc-crdt encoding (bad magic)")]
     BadMagic,
-    /// An encoding of another format version. Version 1 shipped deletions as an unclocked set
-    /// that cannot be turned into version 2's clocked delete operations, so it is refused,
-    /// never guessed at: re-encode it with the version that wrote it.
-    #[error("cdoc-crdt format version {found}, this build reads only version {supported}")]
+    /// An encoding of a format version this build does not read. A newer one is written by a
+    /// newer build (its operations are ordered by rules this build does not know, so reading
+    /// them would silently misorder the document): update to read it. Version 1 shipped
+    /// deletions as an unclocked set that cannot be turned into clocked delete operations, so
+    /// it is refused, never guessed at: re-encode it with the version that wrote it.
+    #[error("cdoc-crdt format version {found}; this build reads versions 2 to {supported}")]
     Version {
         /// The version found.
         found: u8,
-        /// The one version this build reads.
+        /// The newest version this build reads (it reads version 2 as well).
         supported: u8,
     },
     /// A snapshot in an earlier snapshot layout of this format version. Layout 1 wrote every
