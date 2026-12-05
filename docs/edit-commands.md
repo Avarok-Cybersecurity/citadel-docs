@@ -229,12 +229,18 @@ A bit past the last key is malformed.
 
 ## Tables
 
-A table's column widths are one property of its table atom and a row's height one property of
-its row atom: each a register of its own in the CRDT, so two people resizing at once converge
-on one of their sizes. Whole widths are written at once: one person resizing a column while
-another resizes a different one keeps one person's widths, and a resize racing a column
-inserted or deleted can leave the grid one column wider than its rows (the extra column is
-empty) or narrower (the grid widens to the widest row when it is read).
+Each grid column has a stable key, and its width is a register of its own under that key
+(`cdoc-crdt/src/bridge/columns.rs`); a row's height is a property of its row atom. Two people
+resizing different columns at once both keep their change; two resizing one column converge on
+the width the greater client id wrote. Deleting a column removes its key and resizing never
+writes it, so a resize racing the deletion of its column is dropped when the table is read, the
+same on every replica, and leaves no extra column. A column inserted takes a key between its
+neighbours', so concurrent insertions order the same everywhere. When a concurrent edit leaves
+a row wider than the grid (a row added while a column is deleted), the grid widens to the
+widest row when it is read, each added column as wide as the last; the first resize, insertion
+or deletion stores those columns under keys every replica derives alike. Undoing a change to
+a block's properties or columns puts back only the fields and columns that change wrote, so a
+peer's resize of another column, or edit of another field, survives the undo.
 
 The UI reads what to resize from two records, neither of them an edit:
 
@@ -321,6 +327,20 @@ Undoing a footnote's insertion removes its reference and keeps its body, unrefer
 deleting the reference does; an unreferenced body is not drawn. Redo, or a peer restoring the
 reference concurrently (by undoing their own deletion of it), finds the body the reference
 names, where deleting the body would have left a reference to nothing.
+
+**Open: two undos restoring one form field.** Undo puts deleted content back as new units
+carrying the deleted values. When two people delete the same form or signature field at once
+(one replaces a range holding it, the other types over a selection holding it) and both then
+undo before seeing each other's undo, each restores a copy, and the document holds two fields
+with one id, which validation rejects (`DuplicateField`). Reproduced from the kitchen sink by
+`converge` in `cdoc-edit/tests/common/ops.rs` with
+`[(B, Cmd(5,0,0), sync), (B, Cmd(5,0,0)), (A, Select(58279,0)), (B, Cmd(32,24749,26464)),
+(A, Cmd(0,0,0)), (B, Undo), (A, Undo)]`; the random `concurrent_editing_converges` property can
+still reach it. Neither undo can see the other, so no local check prevents it; the fix needs
+either undo that revives the deleted units themselves (a CRDT operation the format does not
+have) or a fold that resolves a repeated field id the same way on every replica, including in
+the editor's per-block refold. Text restored twice this way is merely duplicated, which is
+valid.
 
 ## Styles
 

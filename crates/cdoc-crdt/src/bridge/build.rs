@@ -127,12 +127,12 @@ impl Builder {
             }
             Atom::Table {
                 properties,
-                column_widths,
+                columns,
             } => {
                 self.close_paragraph();
                 self.tables.push(OpenTable::new(Table {
                     properties,
-                    column_widths,
+                    column_widths: columns.into_iter().map(|c| c.width).collect(),
                     rows: Vec::new(),
                 }));
             }

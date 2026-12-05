@@ -90,9 +90,9 @@ pub(crate) fn delete_column(ctx: &mut Ctx<'_, '_>) -> Result<Outcome, EditError>
             deletes.push(ctx.cell_units(&t, p.row, p.index)?);
         }
     }
-    let mut widths = t.model.column_widths.clone();
-    widths.remove(c);
-    ctx.set_widths(&t, widths)?;
+    let mut columns = ctx.grid_columns(&t)?;
+    columns.remove(c);
+    ctx.set_columns(&t, columns)?;
     deletes.sort_by_key(|r| r.start);
     for units in deletes.into_iter().rev() {
         ctx.tx.delete(units)?;

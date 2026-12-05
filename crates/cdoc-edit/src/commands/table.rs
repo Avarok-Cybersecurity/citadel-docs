@@ -177,7 +177,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_>, rows: u32, cols: u32) -> Result<Outc
             borders: Some(grid()),
             cell_padding: None,
         },
-        column_widths: vec![Length(width); cols as usize],
+        columns: cdoc_crdt::columns(&vec![Length(width); cols as usize]),
     };
     let mut put = |ctx: &mut Ctx<'_, '_>, atom: &Atom| -> Result<(), EditError> {
         ctx.tx.insert_atom(at, atom)?;

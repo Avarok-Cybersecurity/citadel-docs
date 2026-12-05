@@ -190,14 +190,37 @@ impl<'d> Tx<'d> {
 
     /// Replaces the properties of the structural atom at `index`.
     pub(crate) fn set_block(&mut self, index: usize, atom: &Atom) -> Result<(), EditError> {
+        self.write_block(index, |doc| doc.set_block(index, atom))
+    }
+
+    /// Puts back what a write of `written` over `previous` changed in the block at `index`.
+    pub(crate) fn revert_block(
+        &mut self,
+        index: usize,
+        previous: &Atom,
+        written: &Atom,
+    ) -> Result<(), EditError> {
+        self.write_block(index, |doc| doc.revert_block(index, previous, written))
+    }
+
+    fn write_block(
+        &mut self,
+        index: usize,
+        write: impl FnOnce(&mut Doc) -> Result<(), cdoc_crdt::EditError>,
+    ) -> Result<(), EditError> {
         let previous = atom_at(self.doc, index)?.ok_or(EditError::UnknownPosition)?;
-        if previous == *atom {
+        write(self.doc)?;
+        let written = atom_at(self.doc, index)?.ok_or(EditError::UnknownPosition)?;
+        if written == previous {
             return Ok(());
         }
         let id = self.id(index)?;
-        self.doc.set_block(index, atom)?;
         self.touched.push((id, id));
-        self.steps.push(Step::Block { atom: id, previous });
+        self.steps.push(Step::Block {
+            atom: id,
+            previous: Box::new(previous),
+            written: Box::new(written),
+        });
         Ok(())
     }
 

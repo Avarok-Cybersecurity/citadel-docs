@@ -1,7 +1,8 @@
-//! Resizing a table: its grid's column widths, or one row's height. Each is one property
-//! write on a structural atom (the table's, the row's), a register of its own in the CRDT, so
-//! two people resizing at once converge on one of their sizes; the table is the one holding
-//! `at`, not necessarily the caret's (a border can be dragged without moving the caret).
+//! Resizing a table: its grid's column widths, or one row's height. Each column's width is a
+//! register of its own in the CRDT, keyed by the column (`cdoc_crdt::ColumnKey`), as is each
+//! row's height: two people resizing different columns both keep their change, and two
+//! resizing one column converge on one of their widths. The table is the one holding `at`,
+//! not necessarily the caret's (a border can be dragged without moving the caret).
 
 use super::{done, Ctx, Outcome};
 use crate::error::EditError;
@@ -19,7 +20,7 @@ pub const MIN_ROW_HEIGHT: Length = Length(900);
 pub(crate) fn set_column_widths(
     ctx: &mut Ctx<'_, '_>,
     at: Position,
-    widths: Vec<Length>,
+    widths: &[Length],
 ) -> Result<Outcome, EditError> {
     let t = ctx.table_of(ctx.cell_at(at.index(ctx.tx.doc)?)?)?;
     if widths.len() != t.model.column_widths.len() {

@@ -51,8 +51,12 @@ pub(crate) enum Step {
         target: Target,
         segments: Vec<Segment>,
     },
-    /// A block's properties replaced.
-    Block { atom: Id, previous: Atom },
+    /// A block's properties replaced: their value before and the value written.
+    Block {
+        atom: Id,
+        previous: Box<Atom>,
+        written: Box<Atom>,
+    },
     /// A document attribute replaced: its value before and the value written.
     Attr {
         previous: Box<DocAttr>,

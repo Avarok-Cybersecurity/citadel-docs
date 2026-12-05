@@ -22,14 +22,19 @@ pub fn in_cell(e: &Editor<'_>, block: usize, row: usize, cell: usize) -> Positio
     e.position_at_path(&path).unwrap()
 }
 
-/// A 2 × 3 table as block 0, then a paragraph "after".
-pub fn with_table() -> Editor<'static> {
+/// A 2 × `cols` table as block 0, then a paragraph "after".
+pub fn with_columns(cols: u32) -> Editor<'static> {
     let mut e = editor(&paragraphs(&["after"]), 1);
     let g = gap(&e, 0, 0);
     caret(&mut e, g);
-    e.apply(Command::InsertTable { rows: 2, cols: 3 }).unwrap();
+    e.apply(Command::InsertTable { rows: 2, cols }).unwrap();
     check(&e);
     e
+}
+
+/// A 2 × 3 table as block 0, then a paragraph "after".
+pub fn with_table() -> Editor<'static> {
+    with_columns(3)
 }
 
 pub fn widths(e: &Editor<'_>) -> Vec<i32> {

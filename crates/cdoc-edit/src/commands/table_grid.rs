@@ -4,8 +4,8 @@
 use super::table::{new_cell, TableAt};
 use super::{done, Ctx, Outcome};
 use crate::error::EditError;
-use cdoc_crdt::Atom;
-use cdoc_model::{Block, CellProperties, Placement, TableCell};
+use cdoc_crdt::{Atom, Column, ColumnKey};
+use cdoc_model::{Block, CellProperties, Length, Placement, TableCell};
 
 pub(super) fn cell_atom(cell: &TableCell, properties: CellProperties) -> Atom {
     Atom::Cell {
@@ -58,17 +58,41 @@ impl Ctx<'_, '_> {
         }
     }
 
-    pub(super) fn set_widths(
+    /// The table's grid columns as stored, then one for each column it shows beyond them (a
+    /// row wider than its grid, which the fold widens it to), keyed as every replica keys it.
+    pub(super) fn grid_columns(&self, t: &TableAt) -> Result<Vec<Column>, EditError> {
+        let at = self.node_index(t.table)?;
+        let Some(Atom::Table { mut columns, .. }) = cdoc_crdt::atom_at(self.tx.doc, at)? else {
+            return Err(EditError::Irregular);
+        };
+        for &width in t.model.column_widths.iter().skip(columns.len()) {
+            let key = ColumnKey::after(columns.last().map(|c| &c.key));
+            columns.push(Column { key, width });
+        }
+        Ok(columns)
+    }
+
+    /// Makes the table's grid exactly `columns` (`Doc::set_block` matches them by key).
+    pub(super) fn set_columns(
         &mut self,
         t: &TableAt,
-        widths: Vec<cdoc_model::Length>,
+        columns: Vec<Column>,
     ) -> Result<(), EditError> {
         let at = self.node_index(t.table)?;
         let atom = Atom::Table {
             properties: t.model.properties.clone(),
-            column_widths: widths,
+            columns,
         };
         self.tx.set_block(at, &atom)
+    }
+
+    /// Gives the grid's columns these widths, in order: one write per column resized.
+    pub(super) fn set_widths(&mut self, t: &TableAt, widths: &[Length]) -> Result<(), EditError> {
+        let mut columns = self.grid_columns(t)?;
+        for (column, &width) in columns.iter_mut().zip(widths) {
+            column.width = width;
+        }
+        self.set_columns(t, columns)
     }
 }
 
@@ -147,11 +171,16 @@ pub(crate) fn insert_column(ctx: &mut Ctx<'_, '_>, right: bool) -> Result<Outcom
         let (cs, rs) = (p.cell.properties.col_span + 1, p.cell.properties.row_span);
         ctx.set_span(&t, p, cs, rs)?;
     }
-    let mut widths = t.model.column_widths.clone();
+    let mut columns = ctx.grid_columns(&t)?;
     let from = if right { c - 1 } else { c };
-    let template = widths[from.min(widths.len() - 1)];
-    widths.insert(c, template);
-    ctx.set_widths(&t, widths)?;
+    let width = columns[from.min(columns.len() - 1)].width;
+    let left = c
+        .checked_sub(1)
+        .and_then(|i| columns.get(i))
+        .map(|x| &x.key);
+    let key = ColumnKey::between(left, columns.get(c).map(|x| &x.key), ctx.tx.doc.next_id());
+    columns.insert(c, Column { key, width });
+    ctx.set_columns(&t, columns)?;
     for at in inserts.into_iter().rev() {
         ctx.tx.insert_atom(at, &super::table::empty_paragraph())?;
         ctx.tx.insert_atom(at, &new_cell(1, 1))?;

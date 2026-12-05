@@ -143,7 +143,7 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_>, command: Command) -> Result<Outcome, Ed
         Command::DeleteTable => table::delete(ctx),
         Command::MergeCells => table_merge::merge(ctx),
         Command::SplitCell => table_split::split(ctx),
-        Command::SetColumnWidths { at, widths } => table_size::set_column_widths(ctx, at, widths),
+        Command::SetColumnWidths { at, widths } => table_size::set_column_widths(ctx, at, &widths),
         Command::SetRowHeight { at, row, height } => {
             table_size::set_row_height(ctx, at, row, height)
         }

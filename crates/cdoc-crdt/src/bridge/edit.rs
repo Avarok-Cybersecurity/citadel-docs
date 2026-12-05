@@ -1,7 +1,7 @@
 //! Typed local edits: atoms, block properties, formatting and document attributes, each
 //! encoded once here and stored as opaque payloads by the CRDT core.
 
-use super::{fields, run_props, Atom, DocAttr, Mark};
+use super::{columns, fields, run_props, Atom, DocAttr, Mark};
 use crate::attrs::{AttrKey, List};
 use crate::codec::to_bytes;
 use crate::doc::{Doc, EditError};
@@ -19,11 +19,38 @@ impl Doc {
     /// must be of the same kind. Only the fields that change are written, each its own
     /// register: concurrent edits of different fields of one block (alignment and indent) both
     /// survive, and concurrent edits of one field resolve as an attribute does (see
-    /// [`Doc::set_attr`]).
+    /// [`Doc::set_attr`]). A table's columns are matched by key (`columns.rs`): a column whose
+    /// key is new is added, one whose key is missing is deleted, and a kept column's width is
+    /// written only when it changes.
     pub fn set_block(&mut self, index: usize, atom: &Atom) -> Result<(), EditError> {
+        self.write_block(index, atom, None)
+    }
+
+    /// Undoes a [`Doc::set_block`] that replaced `previous` with `written`: puts back only what
+    /// that write changed (fields, and columns by key), so whatever was changed since in other
+    /// fields or columns, here or by a peer, stays.
+    pub fn revert_block(
+        &mut self,
+        index: usize,
+        previous: &Atom,
+        written: &Atom,
+    ) -> Result<(), EditError> {
+        self.write_block(index, previous, Some(written))
+    }
+
+    fn write_block(
+        &mut self,
+        index: usize,
+        atom: &Atom,
+        since: Option<&Atom>,
+    ) -> Result<(), EditError> {
         let (id, found, atom_index) = self.structural_at(index)?;
         let (expected, payload) = atom.encode()?;
-        if expected != found || !expected.is_structural() {
+        let other = since.map(Atom::encode).transpose()?;
+        if expected != found
+            || !expected.is_structural()
+            || other.as_ref().is_some_and(|(k, _)| *k != found)
+        {
             return Err(EditError::KindMismatch {
                 index,
                 expected,
@@ -32,7 +59,26 @@ impl Doc {
         }
         let base = self.atom_bytes(atom_index);
         let current = fields::properties(self, id, found, base)?;
-        let changed = fields::diff(found, &current, &payload)?;
+        let mut changed = fields::diff(found, &current, &payload)?;
+        if let Some((_, written)) = &other {
+            let touched = fields::diff(found, written, &payload)?;
+            changed.retain(|(path, _)| touched.iter().any(|(t, _)| t == path));
+        }
+        if let Atom::Table { columns, .. } = atom {
+            changed.retain(|(path, _)| !columns::is_column(path));
+            let target = match since {
+                Some(Atom::Table {
+                    columns: written, ..
+                }) => {
+                    let Atom::Table { columns: now, .. } = Atom::decode(found, &current)? else {
+                        unreachable!("a table atom decodes as a table");
+                    };
+                    columns::revert(now, columns, written)
+                }
+                _ => columns.clone(),
+            };
+            changed.extend(columns::writes(&current, &target)?);
+        }
         for (path, value) in changed {
             // An empty value is an absent field.
             let value = value.unwrap_or_else(Vec::new);
