@@ -19,9 +19,9 @@ impl Doc {
     /// must be of the same kind. Only the fields that change are written, each its own
     /// register: concurrent edits of different fields of one block (alignment and indent) both
     /// survive, and concurrent edits of one field resolve as an attribute does (see
-    /// [`Doc::set_attr`]). A table's columns are matched by key (`columns.rs`): a column whose
-    /// key is new is added, one whose key is missing is deleted, and a kept column's width is
-    /// written only when it changes.
+    /// [`Doc::set_attr`]). A table's columns are matched by key (`columns/mod.rs`): a column
+    /// whose key is new is added, one whose key is missing is deleted, and a kept column's
+    /// width is written only when it changes.
     pub fn set_block(&mut self, index: usize, atom: &Atom) -> Result<(), EditError> {
         self.write_block(index, atom, None)
     }

@@ -230,17 +230,18 @@ A bit past the last key is malformed.
 ## Tables
 
 Each grid column has a stable key, and its width is a register of its own under that key
-(`cdoc-crdt/src/bridge/columns.rs`); a row's height is a property of its row atom. Two people
-resizing different columns at once both keep their change; two resizing one column converge on
-the width the greater client id wrote. Deleting a column removes its key and resizing never
-writes it, so a resize racing the deletion of its column is dropped when the table is read, the
-same on every replica, and leaves no extra column. A column inserted takes a key between its
-neighbours', so concurrent insertions order the same everywhere. When a concurrent edit leaves
-a row wider than the grid (a row added while a column is deleted), the grid widens to the
-widest row when it is read, each added column as wide as the last; the first resize, insertion
-or deletion stores those columns under keys every replica derives alike. Undoing a change to
-a block's properties or columns puts back only the fields and columns that change wrote, so a
-peer's resize of another column, or edit of another field, survives the undo.
+(`cdoc-crdt/src/bridge/columns/mod.rs`); a row's height is a property of its row atom. Two
+people resizing different columns at once both keep their change; two resizing one column
+converge on the width the greater client id wrote. Deleting a column removes its key and
+resizing never writes it, so a resize racing the deletion of its column is dropped when the
+table is read, the same on every replica, and leaves no extra column. A column inserted takes a
+key between its neighbours', so concurrent insertions order the same everywhere. When a
+concurrent edit leaves a row wider than the grid (a row added while a column is deleted), the
+grid widens to the widest row when it is read, each added column as wide as the last; the first
+resize, insertion or deletion stores those columns under keys every replica derives alike.
+Undoing a change to a block's properties or columns puts back only the fields and columns that
+change wrote, so a peer's resize of another column, or edit of another field, survives the
+undo.
 
 The UI reads what to resize from two records, neither of them an edit:
 

@@ -74,7 +74,7 @@ pub enum Atom {
     Table {
         /// Table properties.
         properties: TableProperties,
-        /// Grid columns, in order (`columns.rs`).
+        /// Grid columns, in order (`columns/mod.rs`).
         columns: Vec<Column>,
     },
     /// A row start.
