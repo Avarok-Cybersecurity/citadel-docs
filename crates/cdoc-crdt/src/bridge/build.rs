@@ -6,17 +6,19 @@
 //! shows the same thing:
 //!
 //! - inlines with no open paragraph open one with no direct formatting;
-//! - a block in a table with no row or cell opens a plain row or cell for it;
+//! - a block in a table with no row opens a plain row for it; a block in a row before any cell
+//!   joins the row's next cell, or a plain cell of its own if the row has none (`open_table.rs`);
 //! - a row or cell outside any table, and an `End` with nothing to close, are ignored;
 //! - a section, header, footer or footnote start closes everything open;
 //! - a header or footer before the first section is ignored (its blocks join the body), and
 //!   one for a slot already filled appends to it;
 //! - blocks before the first section belong to the first section.
 
+use super::open_table::OpenTable;
 use super::{Atom, BridgeError, Furniture};
 use cdoc_model::{
-    Block, CellProperties, Footnote, HeaderFooter, HeaderFooterKind, Inline, InlineContent,
-    Paragraph, ParagraphProperties, Section, Table, TableCell, TableRow,
+    Block, Footnote, HeaderFooter, HeaderFooterKind, Inline, InlineContent, Paragraph,
+    ParagraphProperties, Section, Table, TableCell, TableRow,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -31,31 +33,8 @@ pub(crate) struct Builder {
     footnotes: Vec<Footnote>,
     orphans: Vec<Block>,
     target: Target,
-    tables: Vec<Table>,
+    tables: Vec<OpenTable>,
     para: Option<Paragraph>,
-}
-
-const fn plain_row() -> TableRow {
-    TableRow {
-        height: None,
-        cant_split: false,
-        cells: Vec::new(),
-    }
-}
-
-fn open_cell(table: &mut Table) -> &mut TableCell {
-    if table.rows.is_empty() {
-        table.rows.push(plain_row());
-    }
-    let row = table.rows.last_mut().expect("a row exists");
-    if row.cells.is_empty() {
-        row.cells.push(TableCell {
-            properties: CellProperties::single(),
-            header: false,
-            blocks: Vec::new(),
-        });
-    }
-    row.cells.last_mut().expect("a cell exists")
 }
 
 impl Builder {
@@ -102,7 +81,7 @@ impl Builder {
 
     fn push_block(&mut self, block: Block) {
         match self.tables.last_mut() {
-            Some(table) => open_cell(table).blocks.push(block),
+            Some(table) => table.push_block(block),
             None => self.container().push(block),
         }
     }
@@ -116,7 +95,7 @@ impl Builder {
     fn close_all(&mut self) {
         self.close_paragraph();
         while let Some(t) = self.tables.pop() {
-            self.push_block(Block::Table(t));
+            self.push_block(Block::Table(t.finish()));
         }
     }
 
@@ -151,16 +130,16 @@ impl Builder {
                 column_widths,
             } => {
                 self.close_paragraph();
-                self.tables.push(Table {
+                self.tables.push(OpenTable::new(Table {
                     properties,
                     column_widths,
                     rows: Vec::new(),
-                });
+                }));
             }
             Atom::Row { height, cant_split } => {
                 self.close_paragraph();
                 if let Some(t) = self.tables.last_mut() {
-                    t.rows.push(TableRow {
+                    t.row(TableRow {
                         height,
                         cant_split,
                         cells: Vec::new(),
@@ -170,11 +149,7 @@ impl Builder {
             Atom::Cell { properties, header } => {
                 self.close_paragraph();
                 if let Some(t) = self.tables.last_mut() {
-                    if t.rows.is_empty() {
-                        t.rows.push(plain_row());
-                    }
-                    let row = t.rows.last_mut().expect("a row exists");
-                    row.cells.push(TableCell {
+                    t.cell(TableCell {
                         properties,
                         header,
                         blocks: Vec::new(),
@@ -184,7 +159,7 @@ impl Builder {
             Atom::End => {
                 self.close_paragraph();
                 match self.tables.pop() {
-                    Some(t) => self.push_block(Block::Table(t)),
+                    Some(t) => self.push_block(Block::Table(t.finish())),
                     None => self.target = Target::Body,
                 }
             }

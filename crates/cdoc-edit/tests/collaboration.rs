@@ -5,17 +5,10 @@ mod common;
 
 use cdoc_crdt::ClientId;
 use cdoc_edit::{Awareness, Command, DeleteUnit, EditError, Editor, Selection};
-use common::ops::{apply_on_peer, op, refused, Op};
+use common::ops::{apply_on_peer, converge, deliver, op, refused, Op};
 use common::ROOM;
 use common::{at, check, editor, fonts, options, peer, select};
 use proptest::prelude::*;
-
-fn deliver(to: &mut Editor<'_>, from: &mut Vec<Vec<u8>>) {
-    for update in from.drain(..) {
-        let r = to.apply_remote(&update, ROOM).expect("applies");
-        assert!(r.missing.is_empty(), "updates arrive in order");
-    }
-}
 
 /// The text between the selection's ends.
 fn selected(e: &Editor<'_>) -> String {
@@ -26,30 +19,6 @@ fn selected(e: &Editor<'_>) -> String {
             _ => None,
         })
         .collect()
-}
-
-/// Runs `ops` (replica A when the first flag is set, delivering both ways when the last is) on
-/// the kitchen sink; the replicas converge and stay valid.
-fn converge(ops: &[(bool, Op, bool)]) {
-    let mut a = editor(&cdoc_model::test_support::fixtures::kitchen_sink(), 1);
-    let mut b = peer(&a, 2);
-    let (mut to_b, mut to_a) = (Vec::new(), Vec::new());
-    for (k, (on_a, o, sync_now)) in ops.iter().enumerate() {
-        if *on_a {
-            to_b.extend(apply_on_peer(&mut a, o, k));
-        } else {
-            to_a.extend(apply_on_peer(&mut b, o, k));
-        }
-        if *sync_now {
-            deliver(&mut b, &mut to_b);
-            deliver(&mut a, &mut to_a);
-        }
-    }
-    deliver(&mut b, &mut to_b);
-    deliver(&mut a, &mut to_a);
-    assert_eq!(a.model(), b.model());
-    check(&a);
-    check(&b);
 }
 
 /// The shrunk case of seed `65f8e951…`: one replica anchors a comment and undoes it while the

@@ -10,6 +10,7 @@ pub(crate) use entries::entry_value;
 mod fields;
 mod formats;
 mod from_model;
+mod open_table;
 mod resolve;
 mod run_props;
 mod slice;

@@ -1,6 +1,6 @@
 //! Random editing operations, shared by the property tests.
 
-use super::at;
+use super::{at, check, editor, peer, ROOM};
 use cdoc_crdt::Furniture;
 use cdoc_edit::{Command, DeleteUnit, EditError, Editor, MarkKind, Selection};
 use cdoc_model::{
@@ -176,4 +176,37 @@ fn run(
             None
         }
     }
+}
+
+/// Delivers the updates in `from` to `to`, in the order they were made.
+pub fn deliver(to: &mut Editor<'_>, from: &mut Vec<Vec<u8>>) {
+    for update in from.drain(..) {
+        let r = to.apply_remote(&update, ROOM).expect("applies");
+        assert!(r.missing.is_empty(), "updates arrive in order");
+    }
+}
+
+/// Runs `ops` (replica A when the first flag is set, delivering both ways when the last is) on
+/// the kitchen sink; the replicas converge and stay valid. The document they hold.
+pub fn converge(ops: &[(bool, Op, bool)]) -> cdoc_model::Document {
+    let mut a = editor(&cdoc_model::test_support::fixtures::kitchen_sink(), 1);
+    let mut b = peer(&a, 2);
+    let (mut to_b, mut to_a) = (Vec::new(), Vec::new());
+    for (k, (on_a, o, sync_now)) in ops.iter().enumerate() {
+        if *on_a {
+            to_b.extend(apply_on_peer(&mut a, o, k));
+        } else {
+            to_a.extend(apply_on_peer(&mut b, o, k));
+        }
+        if *sync_now {
+            deliver(&mut b, &mut to_b);
+            deliver(&mut a, &mut to_a);
+        }
+    }
+    deliver(&mut b, &mut to_b);
+    deliver(&mut a, &mut to_a);
+    assert_eq!(a.model(), b.model());
+    check(&a);
+    check(&b);
+    a.model().clone()
 }
