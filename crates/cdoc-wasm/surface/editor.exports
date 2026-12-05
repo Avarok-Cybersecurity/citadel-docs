@@ -27,6 +27,7 @@ editorhandle_addImage
 editorhandle_applyRemote
 editorhandle_awareness
 editorhandle_blank
+editorhandle_context
 editorhandle_drawnImages
 editorhandle_encodeDiff
 editorhandle_encodeDiffChunked
@@ -48,6 +49,7 @@ editorhandle_selectionText
 editorhandle_snapshot
 editorhandle_stateVector
 editorhandle_styles
+editorhandle_tableFrames
 face_metrics
 fileexport_bytes
 fileexport_reportJson
