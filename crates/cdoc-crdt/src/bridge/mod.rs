@@ -13,6 +13,8 @@ mod fields;
 mod formats;
 mod from_model;
 mod open_table;
+mod repeats;
+pub use repeats::{hidden_fields, HiddenFields, HIDDEN};
 mod resolve;
 mod run_props;
 mod slice;

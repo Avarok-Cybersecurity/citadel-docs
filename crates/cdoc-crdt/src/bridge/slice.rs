@@ -105,6 +105,8 @@ pub(crate) fn visit(
     let mut atoms = Atoms::new(doc);
     let (from, to) = range.map_or((0, u64::MAX), |r| (r.start, r.end));
     let mut visible = 0u64;
+    // Copies of a repeated field id hidden (`repeats.rs`): found once, when a field is met.
+    let mut hidden = None;
     for idx in doc.seq.iter() {
         if visible >= to {
             break;
@@ -138,6 +140,15 @@ pub(crate) fn visit(
             Content::Atom { index, kind } => match atoms.get(item.id, index, kind)? {
                 Decoded::Inline(content) => {
                     marks.seek(first);
+                    if super::repeats::field_id(&content).is_some() {
+                        if hidden.is_none() {
+                            hidden = Some(super::repeats::hidden_fields(doc)?);
+                        }
+                        if hidden.as_ref().is_some_and(|h| h.contains(&item.id)) {
+                            visitor.text(super::repeats::HIDDEN, Formatting(&mut marks))?;
+                            continue;
+                        }
+                    }
                     let marks = marks.current()?.1.clone();
                     visitor.inline(Inline { content, marks });
                 }

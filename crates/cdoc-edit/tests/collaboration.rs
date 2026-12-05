@@ -5,7 +5,7 @@ mod common;
 
 use cdoc_crdt::ClientId;
 use cdoc_edit::{Awareness, Command, DeleteUnit, EditError, Editor, Selection};
-use common::ops::{apply_on_peer, converge, deliver, op, refused, Op};
+use common::ops::{apply_on_peer, converge, deliver, op, refused, Op, REPLACE_FIELD};
 use common::ROOM;
 use common::{at, check, editor, fonts, options, peer, select};
 use proptest::prelude::*;
@@ -40,15 +40,34 @@ fn a_comment_undone_while_its_text_is_restored_leaves_no_anchoring() {
     ]);
 }
 
+fn random(len: std::ops::Range<usize>) -> impl Strategy<Value = Vec<(bool, Op, bool)>> {
+    proptest::collection::vec((any::<bool>(), op(), any::<bool>()), len)
+}
+
+/// Random operations; a quarter of the time around both replicas replacing one field and both
+/// undoing before either sees the other's undo, which restores two copies of it.
+fn ops() -> impl Strategy<Value = Vec<(bool, Op, bool)>> {
+    let around = (random(0..8), any::<u16>(), random(0..8)).prop_map(|(mut ops, n, after)| {
+        ops.extend([
+            (true, Op::Select(0, 0), true),
+            (true, Op::Cmd(REPLACE_FIELD, n, 0), false),
+            (false, Op::Cmd(REPLACE_FIELD, n, 0), false),
+            (true, Op::Undo, false),
+            (false, Op::Undo, false),
+        ]);
+        ops.extend(after);
+        ops
+    });
+    prop_oneof![3 => random(1..24), 1 => around]
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 64, ..ProptestConfig::default() })]
 
     /// Both replicas edit (and undo) concurrently, exchanging updates at random moments;
     /// once everything is delivered they hold the same document, and both stay valid.
     #[test]
-    fn concurrent_editing_converges(
-        ops in proptest::collection::vec((any::<bool>(), op(), any::<bool>()), 1..24),
-    ) {
+    fn concurrent_editing_converges(ops in ops()) {
         converge(&ops);
     }
 

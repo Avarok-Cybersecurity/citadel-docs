@@ -59,6 +59,8 @@ pub struct Doc {
     /// Each atom's payload as `(start, len)` in `atom_buf`, by `Content::Atom::index`; a
     /// deleted atom's is empty.
     pub(crate) atoms: Vec<(u32, u32)>,
+    /// Every inline atom held (payload index, unit id): what `hidden_fields` reads.
+    pub(crate) inline_atoms: Vec<(u32, Id)>,
     pub(crate) logs: BTreeMap<ClientId, ClientLog>,
     pub(crate) marks: Vec<MarkOp>,
     pub(crate) attrs: Attrs,
@@ -85,6 +87,7 @@ impl Doc {
             text: String::new(),
             atom_buf: Vec::new(),
             atoms: Vec::new(),
+            inline_atoms: Vec::new(),
             logs: BTreeMap::new(),
             marks: Vec::new(),
             attrs: Attrs::new(),

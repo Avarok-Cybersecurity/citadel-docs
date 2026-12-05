@@ -3,6 +3,7 @@
 
 #![allow(dead_code, reason = "each test target uses a different part")]
 
+pub mod fields;
 pub mod ops;
 pub mod tables;
 

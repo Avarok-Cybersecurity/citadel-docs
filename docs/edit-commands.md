@@ -329,19 +329,20 @@ deleting the reference does; an unreferenced body is not drawn. Redo, or a peer 
 reference concurrently (by undoing their own deletion of it), finds the body the reference
 names, where deleting the body would have left a reference to nothing.
 
-**Open: two undos restoring one form field.** Undo puts deleted content back as new units
-carrying the deleted values. When two people delete the same form or signature field at once
-(one replaces a range holding it, the other types over a selection holding it) and both then
-undo before seeing each other's undo, each restores a copy, and the document holds two fields
-with one id, which validation rejects (`DuplicateField`). Reproduced from the kitchen sink by
-`converge` in `cdoc-edit/tests/common/ops.rs` with
-`[(B, Cmd(5,0,0), sync), (B, Cmd(5,0,0)), (A, Select(58279,0)), (B, Cmd(32,24749,26464)),
-(A, Cmd(0,0,0)), (B, Undo), (A, Undo)]`; the random `concurrent_editing_converges` property can
-still reach it. Neither undo can see the other, so no local check prevents it; the fix needs
-either undo that revives the deleted units themselves (a CRDT operation the format does not
-have) or a fold that resolves a repeated field id the same way on every replica, including in
-the editor's per-block refold. Text restored twice this way is merely duplicated, which is
-valid.
+**Two undos restoring one form field.** Undo puts deleted content back as new units carrying
+the deleted values. When two people delete the same form or signature field at once (one
+replaces a range holding it, the other types over a selection holding it) and both undo before
+seeing each other's undo, each restores a copy, and the replica holds two fields with one id.
+Neither undo can see the other, so the rule is applied when the sequence is read
+(`cdoc-crdt/src/bridge/repeats.rs`): of the visible copies of one field id, the copy whose unit
+has the lowest id (client, then clock) is the field, and every other copy reads as one
+zero-width space (U+200B), one unit as the field is, so positions and offsets count the same.
+Every replica holding the same units keeps the same copy whatever order updates arrived in, and
+the model stays valid. One function decides it for every read, the whole document
+(`to_model`, which validation reads) and the blocks the editor re-reads after an edit; a copy
+an edit hides or shows again re-reads its block too, wherever it is. Deleting the kept copy
+shows the next one; deleting a hidden copy (the zero-width space) removes it. A copy pasted
+from a field resolves the same way. Text restored twice is merely duplicated, which is valid.
 
 ## Styles
 

@@ -126,8 +126,9 @@ mod snapshot;
 mod update;
 
 pub use bridge::{
-    atom_at, blank, columns, fold_blocks, formats, from_model, names, slice, to_model, Atom,
-    BridgeError, Column, ColumnKey, DocAttr, Formats, Furniture, Mark, Piece,
+    atom_at, blank, columns, fold_blocks, formats, from_model, hidden_fields, names, slice,
+    to_model, Atom, BridgeError, Column, ColumnKey, DocAttr, Formats, Furniture, HiddenFields,
+    Mark, Piece, HIDDEN,
 };
 pub use bytes::DecodeError;
 pub use changes::Changes;

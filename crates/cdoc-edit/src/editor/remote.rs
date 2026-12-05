@@ -61,6 +61,7 @@ impl Editor<'_> {
                 &new,
                 &applied.changes.blocks,
                 &applied.changes.attrs,
+                &mut self.hidden,
             )?;
             self.outline = new;
             pages = self.relayout(&dirty)?;

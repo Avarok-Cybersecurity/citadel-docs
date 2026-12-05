@@ -225,7 +225,9 @@ impl Doc {
                 Content::Text { start, bytes }
             }
             Body::Atom(kind, payload) => {
-                let index = self.push_atom(&payload).ok_or(malformed("atoms"))?;
+                let index = self
+                    .push_atom(kind, id, &payload)
+                    .ok_or(malformed("atoms"))?;
                 Content::Atom { index, kind }
             }
             Body::Gone => Content::Gone,

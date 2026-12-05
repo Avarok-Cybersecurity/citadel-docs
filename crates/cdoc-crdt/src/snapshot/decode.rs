@@ -82,7 +82,7 @@ impl Doc {
                     bytes: u32::try_from(text.len()).map_err(|_| bad("text size"))?,
                 },
                 Body::Atom(kind, payload) => {
-                    let index = doc.push_atom(&payload).ok_or(bad("atoms"))?;
+                    let index = doc.push_atom(kind, id, &payload).ok_or(bad("atoms"))?;
                     Content::Atom { index, kind }
                 }
                 Body::Gone => Content::Gone,

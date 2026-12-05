@@ -76,6 +76,8 @@ pub struct Editor<'f> {
     pub(crate) viewport: Option<Vec<usize>>,
     /// The body selection held when the caret last left the body (`Command::ReturnToBody`).
     pub(crate) body: Option<Selection>,
+    /// The copies of repeated field ids the model shows hidden.
+    pub(crate) hidden: cdoc_crdt::HiddenFields,
 }
 
 impl std::fmt::Debug for Editor<'_> {
@@ -129,6 +131,7 @@ impl<'f> Editor<'f> {
             return Err(cdoc_crdt::BridgeError::ReservedClient.into());
         }
         let model = to_model(&doc)?;
+        let hidden = cdoc_crdt::HiddenFields::new(&doc)?;
         let outline = Outline::build(&doc.structure());
         let (first, _) = Stories::new(&doc, &outline)?
             .bounds(Story::Body)
@@ -150,6 +153,7 @@ impl<'f> Editor<'f> {
             relayout_all: true,
             viewport: None,
             body: None,
+            hidden,
         };
         editor.relayout(&Dirty::all())?;
         Ok(editor)
