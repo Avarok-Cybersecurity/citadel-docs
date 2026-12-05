@@ -9,6 +9,7 @@
 //! life anyway.
 
 mod chunked;
+mod context;
 
 use cdoc_crdt::ClientId;
 use cdoc_edit::wire::{decode_request, encode_peer_view, encode_result};

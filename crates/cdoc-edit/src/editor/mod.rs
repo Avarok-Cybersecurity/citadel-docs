@@ -3,9 +3,11 @@
 
 mod chunked;
 mod clipboard;
+mod context;
 mod finish;
 mod fit;
 mod formatting;
+mod frames;
 mod gc;
 mod images;
 mod layout;
@@ -31,6 +33,7 @@ use cdoc_model::{Document, RunProperties};
 use std::borrow::Cow;
 
 pub use clipboard::MAX_SELECTION_TEXT_BYTES;
+pub use context::{EditContext, GridCell, ImageContext, TableContext, TableFrame, TableSizes};
 use finish::Parts;
 pub use images::AddedImage;
 pub use remote::{PeerView, RemoteApplied};

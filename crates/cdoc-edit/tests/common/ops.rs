@@ -5,7 +5,7 @@ use cdoc_crdt::Furniture;
 use cdoc_edit::{Command, DeleteUnit, EditError, Editor, MarkKind, Selection};
 use cdoc_model::{
     Alignment, BreakKind, Comment, CommentId, ContentId, FontSize, FootnoteId, HeaderFooterKind,
-    Length, NumId, ParagraphPatch, RunPatch, StyleId,
+    Length, NumId, ParagraphPatch, RowHeight, RunPatch, StyleId,
 };
 use proptest::prelude::*;
 
@@ -29,7 +29,7 @@ pub fn op() -> impl Strategy<Value = Op> {
 }
 
 /// How many command numbers [`command`] maps.
-pub const COMMANDS: u8 = 37;
+pub const COMMANDS: u8 = 41;
 
 const TEXTS: [&str; 6] = ["a", "word", " ", "two words", "line\nbreak", "tab\there"];
 
@@ -122,7 +122,33 @@ pub fn command(e: &Editor<'_>, c: u8, a: u16, b: u16, serial: usize) -> Command 
                 .get(usize::from(a) % e.model().footnotes.len().max(1))
                 .map_or(FootnoteId(1), |f| f.id),
         ),
-        _ => Command::ReturnToBody,
+        36 => Command::ReturnToBody,
+        _ => sized(e, c, a, b),
+    }
+}
+
+/// The commands past 36: a cell split, a table's sizes and a picture's alternative text.
+fn sized(e: &Editor<'_>, c: u8, a: u16, b: u16) -> Command {
+    match c {
+        37 => Command::SplitCell,
+        38 => Command::SetColumnWidths {
+            at: e.selection().head,
+            widths: vec![Length(1800 + i32::from(b % 6000)); 1 + usize::from(a % 4)],
+        },
+        39 => Command::SetRowHeight {
+            at: e.selection().head,
+            row: u32::from(a % 3),
+            height: [
+                None,
+                Some(RowHeight::AtLeast {
+                    height: Length(900 + i32::from(b % 3000)),
+                }),
+                Some(RowHeight::Exact {
+                    height: Length(900 + i32::from(b % 3000)),
+                }),
+            ][usize::from(b) % 3],
+        },
+        _ => Command::SetImageAlt(["", "alt"][usize::from(a) % 2].to_owned()),
     }
 }
 

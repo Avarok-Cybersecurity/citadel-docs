@@ -60,6 +60,19 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, DecodeError> {
         0x16 => c(Command::DeleteColumn),
         0x17 => c(Command::DeleteTable),
         0x18 => c(Command::MergeCells),
+        0x1A => c(Command::SplitCell),
+        0x1B => c(Command::SetColumnWidths {
+            at: r.position()?,
+            widths: {
+                let n = r.usize()?;
+                (0..n).map(|_| length(&mut r)).collect::<Result<_, _>>()?
+            },
+        }),
+        0x1C => c(Command::SetRowHeight {
+            at: r.position()?,
+            row: u32_of(&mut r, "row")?,
+            height: super::tables::read_row_height(&mut r)?,
+        }),
         0x20 => c(Command::InsertImage {
             content_id: ContentId::new(r.str()?),
             size: Some((length(&mut r)?, length(&mut r)?)),
@@ -75,6 +88,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, DecodeError> {
         0x25 => c(Command::InsertFootnote(None)),
         0x22 => c(Command::InsertLink(r.str()?.to_owned())),
         0x23 => c(Command::RemoveLink),
+        0x27 => c(Command::SetImageAlt(r.str()?.to_owned())),
         0x24 => c(Command::InsertComment(read_value!(r))),
         0x30 => c(Command::Replace {
             from: r.position()?,

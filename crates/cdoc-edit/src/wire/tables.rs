@@ -5,7 +5,7 @@ use crate::commands::{DeleteUnit, MarkKind};
 use crate::position::Granularity;
 use cdoc_crdt::{DecodeError, Furniture};
 use cdoc_model::builtin::ListKind;
-use cdoc_model::{BreakKind, HeaderFooterKind};
+use cdoc_model::{BreakKind, HeaderFooterKind, Length, RowHeight};
 
 pub(super) const UNITS: [DeleteUnit; 2] = [DeleteUnit::Char, DeleteUnit::Word];
 pub(super) const BREAKS: [BreakKind; 3] = [BreakKind::Line, BreakKind::Page, BreakKind::Column];
@@ -53,4 +53,39 @@ pub(super) fn pick<T: Copy>(
         .get(usize::from(tag))
         .copied()
         .ok_or(DecodeError::BadTag { what, tag })
+}
+
+/// A row height rule: `rule:u8` (0 fits the content, 1 at least, 2 exactly), then `height:pt`
+/// unless the rule is 0.
+pub(super) fn row_height(w: &mut super::Writer, height: Option<RowHeight>) {
+    match height {
+        None => w.u8(0),
+        Some(RowHeight::AtLeast { height }) => {
+            w.u8(1);
+            w.ivar(i64::from(height.0));
+        }
+        Some(RowHeight::Exact { height }) => {
+            w.u8(2);
+            w.ivar(i64::from(height.0));
+        }
+    }
+}
+
+/// Reads [`row_height`]'s output.
+pub(super) fn read_row_height(r: &mut Reader<'_>) -> Result<Option<RowHeight>, DecodeError> {
+    Ok(match r.u8()? {
+        0 => None,
+        1 => Some(RowHeight::AtLeast {
+            height: Length(r.pt()?),
+        }),
+        2 => Some(RowHeight::Exact {
+            height: Length(r.pt()?),
+        }),
+        tag => {
+            return Err(DecodeError::BadTag {
+                what: "row height rule",
+                tag,
+            })
+        }
+    })
 }

@@ -9,6 +9,7 @@
 //! position. A table's header rows repeated on a continuation page carry no lines: their
 //! caret stays on the original rows.
 
+pub(crate) mod cells;
 pub(crate) mod derive;
 mod lines;
 mod query;

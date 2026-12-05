@@ -5,9 +5,10 @@ use super::typing::inline;
 use super::{done, Created, Ctx, Outcome};
 use crate::error::EditError;
 use crate::fresh::Purpose;
+use crate::outline::Outline;
 use crate::position::Selection;
 use crate::text::{paragraph, word_at};
-use cdoc_crdt::{slice, Atom, DocAttr, Mark, Piece};
+use cdoc_crdt::{slice, Atom, Doc, DocAttr, Mark, Piece};
 use cdoc_model::{
     Comment, ContentId, FootnoteId, InlineContent, InlineImage, Length, Link, ParagraphProperties,
 };
@@ -70,14 +71,22 @@ pub(crate) fn footnote(
     Ok(Outcome { created, ..outcome })
 }
 
-/// Links the selection, or inserts the URL as linked text at the caret.
+/// Links the selection; at a caret, points the link around it at `href`, or inserts the URL
+/// as linked text where there is none.
 pub(crate) fn link(ctx: &mut Ctx<'_, '_>, href: String) -> Result<Outcome, EditError> {
     if href.is_empty() {
         return Err(EditError::InvalidArgument("an empty link target"));
     }
     let mut range = ctx.selection.range(ctx.tx.doc)?;
     let mut selection = ctx.selection;
-    if range.is_empty() {
+    let around = if range.is_empty() {
+        link_around(ctx.tx.doc, &ctx.outline, range.start)?
+    } else {
+        None
+    };
+    if let Some((linked, _)) = around {
+        range = linked;
+    } else if range.is_empty() {
         let outcome = super::typing::insert_text(ctx, &href)?;
         range = range.start..range.start + href.chars().count();
         selection = outcome.selection;
@@ -87,12 +96,16 @@ pub(crate) fn link(ctx: &mut Ctx<'_, '_>, href: String) -> Result<Outcome, EditE
     Ok(done(selection))
 }
 
-/// The linked run around caret gap `gap` (adjacent pieces with the same link).
-fn link_around(ctx: &Ctx<'_, '_>, gap: usize) -> Result<Option<Range<usize>>, EditError> {
-    let (_, para) = paragraph(ctx.tx.doc, &ctx.outline, gap)?;
+/// The linked run around caret gap `gap` (adjacent pieces with the same link), and its link.
+pub(crate) fn link_around(
+    doc: &Doc,
+    outline: &Outline,
+    gap: usize,
+) -> Result<Option<(Range<usize>, Link)>, EditError> {
+    let (_, para) = paragraph(doc, outline, gap)?;
     let mut runs: Vec<(Range<usize>, Option<Link>)> = Vec::new();
     let mut at = para.start;
-    for piece in slice(ctx.tx.doc, para)? {
+    for piece in slice(doc, para)? {
         let len = crate::tx::piece_len(&piece);
         if let Piece::Inline(i) = piece {
             match runs.last_mut() {
@@ -102,19 +115,19 @@ fn link_around(ctx: &Ctx<'_, '_>, gap: usize) -> Result<Option<Range<usize>>, Ed
         }
         at += len;
     }
-    Ok(runs
-        .into_iter()
-        .find(|(r, l)| {
-            l.is_some() && r.start <= gap && gap <= r.end && (r.contains(&gap) || r.end == gap)
-        })
-        .map(|(r, _)| r))
+    Ok(runs.into_iter().find_map(|(r, l)| {
+        let around = r.start <= gap && gap <= r.end;
+        l.filter(|_| around).map(|l| (r, l))
+    }))
 }
 
 /// Removes the link from the selection, or the whole link around the caret.
 pub(crate) fn unlink(ctx: &mut Ctx<'_, '_>) -> Result<Outcome, EditError> {
     let range = ctx.selection.range(ctx.tx.doc)?;
     let range = if range.is_empty() {
-        link_around(ctx, range.start)?.ok_or(EditError::NotApplicable("there is no link here"))?
+        link_around(ctx.tx.doc, &ctx.outline, range.start)?
+            .ok_or(EditError::NotApplicable("there is no link here"))?
+            .0
     } else {
         range
     };

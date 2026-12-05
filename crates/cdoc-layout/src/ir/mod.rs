@@ -18,7 +18,7 @@ mod units;
 
 pub use caret::{CaretLine, CaretStop, Provenance, Region};
 pub use glyphs::{cluster_text, GlyphRun, PlacedGlyph};
-pub use page::{Layout, LinkArea, OutlineEntry, Page, SignaturePlacement, Warning};
+pub use page::{CellArea, Layout, LinkArea, OutlineEntry, Page, SignaturePlacement, Warning};
 pub use units::{SpanKind, UnitSpan, Units};
 
 use cdoc_model::Color;

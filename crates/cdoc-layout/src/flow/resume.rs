@@ -46,6 +46,8 @@ pub struct Cursor {
     pub links: usize,
     /// Caret lines already on the current sheet.
     pub lines: usize,
+    /// Table cells already on the current sheet.
+    pub cells: usize,
     /// Body fields already on the current sheet.
     pub fields: usize,
     /// Outline entries so far.
@@ -83,6 +85,7 @@ impl Flow {
             draws: sheet.page.draws.len(),
             links: sheet.page.links.len(),
             lines: sheet.page.lines.len(),
+            cells: sheet.page.cells.len(),
             fields: sheet.fields.len(),
             outline: self.outline.len(),
             signatures: self.signatures.len(),

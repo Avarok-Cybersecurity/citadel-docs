@@ -14,7 +14,7 @@ pub(super) fn cell_atom(cell: &TableCell, properties: CellProperties) -> Atom {
     }
 }
 
-fn first_paragraph(cell: &TableCell) -> Atom {
+pub(super) fn first_paragraph(cell: &TableCell) -> Atom {
     match cell.blocks.first() {
         Some(Block::Paragraph(p)) => Atom::Paragraph(p.properties.clone()),
         _ => super::table::empty_paragraph(),

@@ -61,6 +61,7 @@ fn restore(doc: &Document, section: usize, b: &Boundary, old: &Old, notes: &Note
             draws: page.draws[..c.draws].to_vec(),
             links: page.links[..c.links].to_vec(),
             lines: page.lines[..c.lines].to_vec(),
+            cells: page.cells[..c.cells].to_vec(),
         },
         section: c.state.sheet_section,
         first_of_section: c.state.first_of_section,

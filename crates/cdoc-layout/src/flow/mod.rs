@@ -18,7 +18,7 @@ pub use keep::{chain_height, place_chained, BodyBlock};
 pub use resume::{Cursor, Resume};
 
 use crate::context::Ctx;
-use crate::fragment::{FieldRun, Fragment, Mark};
+use crate::fragment::{placed_cell, FieldRun, Fragment, Mark};
 use crate::geometry::Geometry;
 use crate::ir::{Draw, LinkArea, OutlineEntry, Page, Pt100, Region, SignaturePlacement, Warning};
 use crate::LayoutError;
@@ -204,6 +204,8 @@ impl Flow {
             .page
             .draws
             .extend(strip.draws.into_iter().map(|d| d.shifted(dx, dy)));
+        let section = at.section;
+        let body = Region::Body { section };
         for mark in strip.marks {
             match mark.shifted(dx, dy) {
                 Mark::Link { rect, href } => sheet.page.links.push(LinkArea { rect, href }),
@@ -220,11 +222,12 @@ impl Flow {
                     page: page_index,
                     y: dy,
                 }),
-                Mark::Line(line) => {
-                    let body = Region::Body {
-                        section: at.section,
-                    };
-                    sheet.page.lines.push(line.placed(body, &[at.block]));
+                Mark::Line(line) => sheet.page.lines.push(line.placed(body, &[at.block])),
+                Mark::Cell { path, rect } => {
+                    sheet
+                        .page
+                        .cells
+                        .push(placed_cell(path, rect, body, &[at.block]));
                 }
                 Mark::Footnote(_) => {}
             }

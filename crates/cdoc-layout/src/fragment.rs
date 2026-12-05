@@ -2,7 +2,7 @@
 //! marks (links, signature fields, fields to compute, headings, footnote references), all in
 //! coordinates local to the strip's top-left corner.
 
-use crate::ir::{CaretLine, CaretStop, Draw, GlyphRun, Provenance, Pt100, Rect, Region};
+use crate::ir::{CaretLine, CaretStop, CellArea, Draw, GlyphRun, Provenance, Pt100, Rect, Region};
 use cdoc_model::{BreakKind, FieldId, FieldKind, FootnoteId};
 
 /// A page-dependent field where it was placed: shaped with the cached text until its page
@@ -50,6 +50,17 @@ impl LineMark {
     }
 }
 
+/// A cell mark where it was placed: in `region`, as a cell of the block at `prefix`.
+#[must_use]
+pub fn placed_cell(path: Vec<u32>, rect: Rect, region: Region, prefix: &[u32]) -> CellArea {
+    let mut full = prefix.to_vec();
+    full.extend(path);
+    CellArea {
+        from: Provenance { region, path: full },
+        rect,
+    }
+}
+
 /// Something a fragment carries besides drawings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Mark {
@@ -82,6 +93,14 @@ pub enum Mark {
     Footnote(FootnoteId),
     /// A line of document text.
     Line(LineMark),
+    /// A table cell's box: its row and its index in the row, under the path of its table
+    /// (filled in by [`Fragment::nest`] as for lines).
+    Cell {
+        /// The path down to the cell, from the list the strip was laid out from.
+        path: Vec<u32>,
+        /// Where.
+        rect: Rect,
+    },
 }
 
 impl Mark {
@@ -116,6 +135,10 @@ impl Mark {
                     .collect(),
                 ..line
             }),
+            Self::Cell { path, rect } => Self::Cell {
+                path,
+                rect: rect.shifted(dx, dy),
+            },
             other @ (Self::Heading { .. } | Self::Footnote(_)) => other,
         }
     }
@@ -154,11 +177,14 @@ impl Fragment {
             .extend(other.marks.into_iter().map(|m| m.shifted(dx, dy)));
     }
 
-    /// Every line mark nested one level down, as lines of the blocks at `prefix`.
+    /// Every line and cell mark nested one level down, as those of the blocks at `prefix`.
     pub fn nest(&mut self, prefix: &[u32]) {
         for mark in &mut self.marks {
-            if let Mark::Line(line) = mark {
-                line.path.splice(0..0, prefix.iter().copied());
+            match mark {
+                Mark::Line(LineMark { path, .. }) | Mark::Cell { path, .. } => {
+                    path.splice(0..0, prefix.iter().copied());
+                }
+                _ => {}
             }
         }
     }

@@ -5,6 +5,7 @@
 
 mod chunked;
 mod collab;
+mod context;
 
 use crate::edit_facade::{EditFonts, EditSession, SealedFonts};
 use crate::{js, FileExport, ImageStore};

@@ -5,15 +5,18 @@
 mod command;
 mod delete;
 mod format;
+mod image;
 mod kinds;
 mod lists;
 mod objects;
 mod section;
 mod stories;
-mod table;
+pub(crate) mod table;
 mod table_delete;
 mod table_grid;
 mod table_merge;
+mod table_size;
+mod table_split;
 mod typing;
 
 use crate::error::EditError;
@@ -24,7 +27,10 @@ use cdoc_model::{Document, FootnoteId, NumId, ParagraphProperties, RunProperties
 use std::borrow::Cow;
 
 pub use command::Command;
+pub(crate) use image::image_in;
 pub use kinds::{DeleteUnit, MarkKind};
+pub(crate) use objects::link_around;
+pub use table_size::{MIN_COLUMN_WIDTH, MIN_ROW_HEIGHT};
 pub(crate) use typing::{inherited_by, props_at};
 
 /// How a command's edit joins the undo history.
@@ -136,6 +142,12 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_>, command: Command) -> Result<Outcome, Ed
         Command::DeleteColumn => table_delete::delete_column(ctx),
         Command::DeleteTable => table::delete(ctx),
         Command::MergeCells => table_merge::merge(ctx),
+        Command::SplitCell => table_split::split(ctx),
+        Command::SetColumnWidths { at, widths } => table_size::set_column_widths(ctx, at, widths),
+        Command::SetRowHeight { at, row, height } => {
+            table_size::set_row_height(ctx, at, row, height)
+        }
+        Command::SetImageAlt(alt) => image::set_alt(ctx, alt),
         Command::InsertImage { content_id, size } => {
             let (width, height) = size.ok_or(EditError::NotApplicable(
                 "the image's size is decided by the editor",

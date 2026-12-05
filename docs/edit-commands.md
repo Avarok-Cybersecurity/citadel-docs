@@ -64,13 +64,17 @@ A request is one `u8` opcode followed by its fields.
 | `0x16` | DeleteColumn | |
 | `0x17` | DeleteTable | |
 | `0x18` | MergeCells | |
+| `0x1A` | SplitCell | (the caret's merged cell into one cell per grid slot it spans; its content stays in the top-left one) |
+| `0x1B` | SetColumnWidths | `at:position count:uv width:pt{count}` (the grid of the table holding `at`, which need not be the caret's: one width per column, each at least 1800, a quarter inch; [Tables](#tables)) |
+| `0x1C` | SetRowHeight | `at:position row:uv rule:u8 height:pt` (row `row` of the table holding `at`; rule 0 fits the content and has no `height`, 1 at least, 2 exactly, `height` at least 900) |
 | `0x20` | InsertImage | `content_id:str width:pt height:pt` |
 | `0x21` | InsertFootnote | `id:uv` |
 | `0x25` | InsertFootnote, id picked by the editor | (the id comes back in `created`; version 3) |
 | `0x26` | InsertImage at its own size | `content_id:str` (below; version 3) |
-| `0x22` | InsertLink | `href:str` (links the selection, or inserts the URL as linked text) |
+| `0x22` | InsertLink | `href:str` (links the selection; at a caret inside a link, points that link at `href`; elsewhere inserts the URL as linked text) |
 | `0x23` | RemoveLink | |
 | `0x24` | InsertComment | `comment:value` (`Comment`) |
+| `0x27` | SetImageAlt | `alt:str` (the selected image's alternative text, empty removes it; the selection must be exactly one image) |
 | `0x30` | Replace | `from:position to:position text:str` |
 | `0x31` | SelectAll | (the story the caret is in: the body, from its first caret gap past the first section's headers and footers to the last before the footnotes, or the header, footer or footnote body being edited; version 6) |
 | `0x32` | SetSelection | `anchor:position head:position` |
@@ -222,6 +226,48 @@ different kind or level, or no list; the Bullets and Numbering buttons show inde
 A bit past the last key is malformed.
 
 `paint(pages)` returns the display list of those pages (`docs/display-list.md`).
+
+## Tables
+
+A table's column widths are one property of its table atom and a row's height one property of
+its row atom: each a register of its own in the CRDT, so two people resizing at once converge
+on one of their sizes. Whole widths are written at once: one person resizing a column while
+another resizes a different one keeps one person's widths, and a resize racing a column
+inserted or deleted can leave the grid one column wider than its rows (the extra column is
+empty) or narrower (the grid widens to the widest row when it is read).
+
+The UI reads what to resize from two records, neither of them an edit:
+
+- **`context()`**: what is at the selection, for a context menu.
+
+  ```text
+  context := "CDX" 0x01 link:opt<str> image:opt<image> table:opt<table>
+  image   := from:position to:position content_id:str alt:opt<str> width:pt height:pt
+             selected:bool
+  table   := cell rows:uv cols:uv can_merge:bool sizes
+  cell    := row:uv col:uv row_span:uv col_span:uv
+  sizes   := at:position count:uv width:pt{count} rows:uv row_height{rows}
+  row_height := rule:u8 height:pt   (rule 0 has no height: 0 fits, 1 at least, 2 exactly)
+  opt<T>  := 0 | 1 T
+  ```
+
+  `link` is the target of the link around the caret (or at the selection's start). `image` is
+  the selected image (`selected` 1), or for a caret the image just after it, else just before
+  it (`selected` 0: select `from`..`to` to act on it). `table` is the caret's cell on its
+  table's grid; `can_merge` is set when the anchor's cell is another cell of the same table.
+  `sizes.at` is a position in the table for `0x1B` and `0x1C`.
+
+- **`tableFrames(page)`**: the body tables laid out on `page`, in the order their first cells
+  were placed, each with its sizes and its cells' boxes there (a row split by a page break has
+  a box on each page; a header row repeated on a continuation page has none).
+
+  ```text
+  frames := "CDF" 0x01 count:uv (sizes cells:uv (cell rect){cells}){count}
+  ```
+
+  A column's border is where its cells' boxes end; a row's border where its cells' boxes that
+  span one row end. Widths in `sizes` are the model's: the layout scales them to the table's
+  width (`Auto` never wider than the column), so a drag converts by the ratio of the two.
 
 ## Stories
 
