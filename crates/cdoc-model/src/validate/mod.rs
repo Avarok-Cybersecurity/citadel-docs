@@ -110,6 +110,9 @@ pub enum ValidationError {
     /// An image with a non-positive dimension.
     #[error("an image has a non-positive size")]
     ImageSize,
+    /// An image cropped to nothing on an axis.
+    #[error("an image is cropped to nothing")]
+    ImageCrop,
 }
 
 impl Document {

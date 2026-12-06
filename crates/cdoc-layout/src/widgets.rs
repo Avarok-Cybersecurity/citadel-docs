@@ -7,7 +7,7 @@ use crate::ir::{Draw, GlyphRun, Pt100, Rect, Units};
 use crate::pieces::Piece;
 use crate::style::{TextStyle, INK};
 use crate::svg_path;
-use cdoc_model::{Color, FormField, FormFieldKind, InlineImage, SignatureField};
+use cdoc_model::{Color, FormField, FormFieldKind, InlineImage, Length, SignatureField};
 
 /// The pale fill behind a fillable field, so an empty one is still visible on the page.
 pub const FIELD_FILL: Color = Color::rgb(0xE8, 0xEC, 0xF2);
@@ -15,21 +15,35 @@ const LABEL_GREY: Color = Color::rgb(0x59, 0x59, 0x59);
 /// The tick, on a 10 × 10 grid.
 const TICK: &str = "M2 5.5 L4.2 7.8 L8 2.6";
 
-/// An image, its bottom on the baseline.
+/// An image, its bottom on the baseline. A cropped one keeps its box (its display size) and
+/// draws the whole picture scaled out around it, clipped to the box.
 #[must_use]
 pub fn image(image: &InlineImage, link: Option<String>, unit: u32) -> Piece {
-    let rect = Rect {
+    let shown = Rect {
         x: 0,
         y: 0,
         width: image.width.0.max(1),
         height: image.height.0.max(1),
     };
+    let whole = image
+        .crop
+        .filter(|c| !c.is_none())
+        .and_then(|c| c.uncropped(Length(shown.width), Length(shown.height)))
+        .and_then(|u| {
+            Some(Rect {
+                x: Pt100::try_from(u.dx).ok()?,
+                y: Pt100::try_from(u.dy).ok()?,
+                width: Pt100::try_from(u.width).ok()?,
+                height: Pt100::try_from(u.height).ok()?,
+            })
+        });
     Piece::Widget {
-        width: rect.width,
-        height: rect.height,
+        width: shown.width,
+        height: shown.height,
         draws: vec![Draw::Image {
-            rect,
+            rect: whole.unwrap_or(shown),
             content_id: image.content_id.clone(),
+            clip: whole.map(|_| shown),
         }],
         marks: Vec::new(),
         link,

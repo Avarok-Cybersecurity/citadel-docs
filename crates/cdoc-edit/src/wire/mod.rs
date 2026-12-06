@@ -23,6 +23,7 @@ mod context;
 mod formatting;
 mod gc;
 mod image;
+mod image_frames;
 mod peer;
 mod rects;
 mod remote;
@@ -40,6 +41,7 @@ pub use image::{
     decode_added_image, decode_image, decode_image_list, encode_added_image, encode_image,
     encode_image_list,
 };
+pub use image_frames::{decode_image_frames, decode_landing, encode_image_frames, encode_landing};
 pub use peer::{decode_peer_view, encode_peer_view};
 pub use rects::{decode_rects, encode_rects};
 pub use remote::Remote;

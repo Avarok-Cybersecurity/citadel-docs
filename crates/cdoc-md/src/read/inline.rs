@@ -101,6 +101,7 @@ impl Reader<'_> {
                     width: self.opts.image_width,
                     height: self.opts.image_height,
                     alt: (!alt.is_empty()).then_some(alt),
+                    crop: None,
                 }),
                 marks: self.marks(),
             });

@@ -1,6 +1,7 @@
 //! Reading the line maps: the page and line holding a gap, caret and selection rectangles, hit
 //! testing and vertical moves.
 
+use super::images::{distance, nearest};
 use super::lines::line_rect;
 use super::{Geometry, Line, PageMap, Stop};
 use crate::error::EditError;
@@ -144,11 +145,13 @@ impl Geometry {
         out
     }
 
-    /// The nearest stop to `(x, y)` on `page`; other pages when this one has no lines.
+    /// The nearest stop to `(x, y)` on `page`, on the line nearest it (a line reaching as high
+    /// as its tallest image, so a point over an image lands beside it); other pages when this
+    /// one has no lines.
     pub(crate) fn hit(&self, page: usize, x: Pt100, y: Pt100) -> Option<Position> {
         let map = self.pages.get(page)?.as_ref()?;
         let Some(line) = map.lines.iter().chain(&map.aside).min_by_key(|l| {
-            let dy = (l.top - y).max(y - l.bottom).max(0);
+            let dy = distance(l, y);
             let (a, b) = (
                 l.stops.first().map_or(0, |s| s.x),
                 l.stops.last().map_or(0, |s| s.x),
@@ -206,15 +209,19 @@ impl Geometry {
         nearest(&self.page(page).lines[line].stops, goal_x).map(|s| s.pos)
     }
 
+    /// The images drawn on `page` (none for a page not laid out).
+    pub(crate) fn images_on(&self, page: usize) -> &[super::images::ImageSpot] {
+        self.pages
+            .get(page)
+            .and_then(Option::as_ref)
+            .map_or(&[], |m| &m.images)
+    }
+
     /// The first and last stops of the line holding `gap`.
     pub(crate) fn line_ends(&self, doc: &Doc, gap: usize) -> Option<(Position, Position)> {
         let line = self.line_ref(self.spot(doc, gap)?);
         Some((line.stops.first()?.pos, line.stops.last()?.pos))
     }
-}
-
-fn nearest(stops: &[Stop], x: Pt100) -> Option<&Stop> {
-    stops.iter().min_by_key(|s| (s.x - x).abs())
 }
 
 /// The first `i` in `0..n` for which `pred` is false, `pred` being true then false.

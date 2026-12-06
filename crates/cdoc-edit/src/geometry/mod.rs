@@ -11,6 +11,7 @@
 
 pub(crate) mod cells;
 pub(crate) mod derive;
+pub(crate) mod images;
 mod lines;
 mod query;
 mod resolve;
@@ -30,6 +31,8 @@ pub(crate) struct Stop {
 pub(crate) struct Line {
     pub(crate) top: Pt100,
     pub(crate) bottom: Pt100,
+    /// How far up a point is on this line: its caret's top, or a taller image's.
+    pub(crate) reach: Pt100,
     pub(crate) stops: Vec<Stop>,
 }
 
@@ -50,6 +53,8 @@ impl Line {
 pub(crate) struct PageMap {
     pub(crate) lines: Vec<Line>,
     pub(crate) aside: Vec<Line>,
+    /// The images drawn on the page, body and asides alike.
+    pub(crate) images: Vec<images::ImageSpot>,
 }
 
 /// Every page's line map, kept across edits: an edit drops the pages the layout reports

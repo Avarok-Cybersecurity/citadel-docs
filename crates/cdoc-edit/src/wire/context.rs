@@ -2,9 +2,10 @@
 //! record (the body tables on one page, for resizing by their borders).
 //!
 //! ```text
-//! context := "CDX" 0x01 link:opt<str> image:opt<image> table:opt<table>
+//! context := "CDX" 0x02 link:opt<str> image:opt<image> table:opt<table>
 //! image   := from:position to:position content_id:str alt:opt<str> width:pt height:pt
-//!            selected:bool
+//!            crop:opt<crop> selected:bool
+//! crop    := left:uv top:uv right:uv bottom:uv (hundred-thousandths of the picture)
 //! table   := cell rows:uv cols:uv can_merge:bool sizes
 //! cell    := row:uv col:uv row_span:uv col_span:uv
 //! sizes   := at:position count:uv width:pt{count} rows:uv row_height{rows}
@@ -18,10 +19,10 @@ use crate::editor::{EditContext, GridCell, ImageContext, TableContext, TableFram
 use cdoc_crdt::DecodeError;
 use cdoc_model::{ContentId, Length};
 
-const CONTEXT: &[u8; 4] = b"CDX\x01";
+const CONTEXT: &[u8; 4] = b"CDX\x02";
 const FRAMES: &[u8; 4] = b"CDF\x01";
 
-fn opt<T>(w: &mut Writer, v: Option<&T>, put: impl FnOnce(&mut Writer, &T)) {
+pub(super) fn opt<T>(w: &mut Writer, v: Option<&T>, put: impl FnOnce(&mut Writer, &T)) {
     match v {
         None => w.u8(0),
         Some(v) => {
@@ -31,7 +32,7 @@ fn opt<T>(w: &mut Writer, v: Option<&T>, put: impl FnOnce(&mut Writer, &T)) {
     }
 }
 
-fn read_opt<'a, T>(
+pub(super) fn read_opt<'a, T>(
     r: &mut Reader<'a>,
     get: impl FnOnce(&mut Reader<'a>) -> Result<T, DecodeError>,
 ) -> Result<Option<T>, DecodeError> {
@@ -106,6 +107,7 @@ pub fn encode_context(c: &EditContext) -> Vec<u8> {
         opt(w, i.alt.as_ref(), |w, a| w.str(a));
         w.ivar(i64::from(i.width.0));
         w.ivar(i64::from(i.height.0));
+        super::image::crop(w, i.crop.as_ref());
         w.u8(u8::from(i.selected));
     });
     opt(&mut w, c.table.as_ref(), |w, t| {
@@ -133,6 +135,7 @@ pub fn decode_context(bytes: &[u8]) -> Result<EditContext, DecodeError> {
             alt: read_opt(r, |r| Ok(r.str()?.to_owned()))?,
             width: Length(r.pt()?),
             height: Length(r.pt()?),
+            crop: super::image::read_crop(r)?,
             selected: r.u8()? != 0,
         })
     })?;

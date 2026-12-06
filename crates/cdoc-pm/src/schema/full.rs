@@ -139,6 +139,7 @@ pub(super) fn image_attrs() -> Vec<String> {
         width: Length(1),
         height: Length(1),
         alt: Some(String::new()),
+        crop: Some(cdoc_model::ImageCrop::default()),
     })
 }
 

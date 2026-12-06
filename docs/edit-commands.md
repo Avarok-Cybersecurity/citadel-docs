@@ -75,6 +75,9 @@ A request is one `u8` opcode followed by its fields.
 | `0x23` | RemoveLink | |
 | `0x24` | InsertComment | `comment:value` (`Comment`) |
 | `0x27` | SetImageAlt | `alt:str` (the selected image's alternative text, empty removes it; the selection must be exactly one image) |
+| `0x28` | SetImageSize | `width:pt height:pt` (the selected image's display size; the selection must be exactly one image) |
+| `0x29` | SetImageCrop | `crop:opt<crop>` (the selected image's crop, below; absent shows all of it) |
+| `0x2A` | MoveImage | `from:position to:position` (the image just after `from` moved to the gap `to`, and selected there) |
 | `0x30` | Replace | `from:position to:position text:str` |
 | `0x31` | SelectAll | (the story the caret is in: the body, from its first caret gap past the first section's headers and footers to the last before the footnotes, or the header, footer or footnote body being edited; version 6) |
 | `0x32` | SetSelection | `anchor:position head:position` |
@@ -248,9 +251,10 @@ The UI reads what to resize from two records, neither of them an edit:
 - **`context()`**: what is at the selection, for a context menu.
 
   ```text
-  context := "CDX" 0x01 link:opt<str> image:opt<image> table:opt<table>
+  context := "CDX" 0x02 link:opt<str> image:opt<image> table:opt<table>
   image   := from:position to:position content_id:str alt:opt<str> width:pt height:pt
-             selected:bool
+             crop:opt<crop> selected:bool
+  crop    := left:uv top:uv right:uv bottom:uv
   table   := cell rows:uv cols:uv can_merge:bool sizes
   cell    := row:uv col:uv row_span:uv col_span:uv
   sizes   := at:position count:uv width:pt{count} rows:uv row_height{rows}
@@ -393,6 +397,38 @@ images := "CDL" 0x01 count:uv (content_id:str mime:str byte_len:uv){count}
 
 An id the editor does not hold fails by name (`no image with content id "..."`); fetch those
 from the content store. Draw anything but `image/png` and `image/jpeg` as a placeholder box.
+
+### Resizing, cropping and moving
+
+An image is one atom: `0x28`, `0x29` and `0x2A` replace it with a new atom carrying the old
+one's formatting and marks, one transaction each (one undo step, one update). The image is
+selected afterwards.
+
+- A **crop** is the share of the picture cut from each edge, in hundred-thousandths
+  (`a:srcRect`'s unit, so DOCX round-trips it exactly); the two crops of an axis must leave
+  something. The display size is what is left: `0x29` keeps the scale, so cropping a quarter
+  from the left makes the box three quarters as wide, and clearing the crop gives it back.
+  The layout draws the whole picture scaled out around the box, clipped to it (a display
+  list's `CLIP_PUSH`, `IMAGE`, `CLIP_POP`).
+- **Inserted** images (`0x26`) are also fitted to the page's height between its margins: a
+  taller one would run past the page's edge, its line and caret off the page.
+
+Two queries, neither an edit, serve the pointer over the pages:
+
+```text
+image_frames := "CDM" 0x01 count:uv frame{count}            imageFrames(page)
+frame        := from:position to:position rect content_id:str width:pt height:pt
+                crop:opt<crop> selected:bool
+landing      := "CDN" 0x01 at:position page:uv caret:rect     landing(page, x, y)
+```
+
+`rect` is the box the image is shown in (a cropped one's clip) in page space; `selected` is
+set when the selection is exactly that image. `landing` is where a point would put the caret
+(the gap, and the caret's page and rectangle): where a dragged or dropped image lands.
+
+A point over an image hits beside it (before it on its left half, after it on its right), and
+a line reaches as high as its tallest image: a point beside an image on its line is on that
+line, not on the line above whose caret is nearer.
 
 The editor keeps the files it was given for the session (`Editor::images`, an `ImagePort` for
 PDF, DOCX and ODT export), and those of a file it was opened on (below). Images that arrive

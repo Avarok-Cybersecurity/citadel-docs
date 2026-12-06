@@ -148,6 +148,9 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_>, command: Command) -> Result<Outcome, Ed
             table_size::set_row_height(ctx, at, row, height)
         }
         Command::SetImageAlt(alt) => image::set_alt(ctx, alt),
+        Command::SetImageSize { width, height } => image::set_size(ctx, width, height),
+        Command::SetImageCrop(crop) => image::set_crop(ctx, crop),
+        Command::MoveImage { from, to } => image::move_to(ctx, from, to),
         Command::InsertImage { content_id, size } => {
             let (width, height) = size.ok_or(EditError::NotApplicable(
                 "the image's size is decided by the editor",

@@ -196,6 +196,20 @@ fn command(w: &mut Writer, c: &Command) {
             w.u8(0x27);
             w.str(alt);
         }
+        Command::SetImageSize { width, height } => {
+            w.u8(0x28);
+            w.ivar(i64::from(width.0));
+            w.ivar(i64::from(height.0));
+        }
+        Command::SetImageCrop(crop) => {
+            w.u8(0x29);
+            super::image::crop(w, crop.as_ref());
+        }
+        Command::MoveImage { from, to } => {
+            w.u8(0x2A);
+            w.position(*from);
+            w.position(*to);
+        }
         Command::InsertComment(c) => {
             w.u8(0x24);
             value!(w, c);

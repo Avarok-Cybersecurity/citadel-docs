@@ -133,10 +133,12 @@ pub enum Draw {
     /// An image, by the rectangle it fills; the bytes arrive at the backend through its image
     /// port.
     Image {
-        /// Where.
+        /// Where the whole image is drawn.
         rect: Rect,
         /// The model's content id.
         content_id: cdoc_model::ContentId,
+        /// The box a cropped image is clipped to; `None` shows all of `rect`.
+        clip: Option<Rect>,
     },
 }
 
@@ -186,9 +188,14 @@ impl Draw {
                 width,
                 colour,
             },
-            Self::Image { rect, content_id } => Self::Image {
+            Self::Image {
+                rect,
+                content_id,
+                clip,
+            } => Self::Image {
                 rect: rect.shifted(dx, dy),
                 content_id,
+                clip: clip.map(|c| c.shifted(dx, dy)),
             },
         }
     }

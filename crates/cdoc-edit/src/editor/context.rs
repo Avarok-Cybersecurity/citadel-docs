@@ -9,7 +9,7 @@ use crate::error::EditError;
 use crate::position::Position;
 use cdoc_crdt::AtomKind;
 use cdoc_layout::Rect;
-use cdoc_model::{ContentId, InlineContent, Length, Placement, RowHeight};
+use cdoc_model::{ContentId, ImageCrop, InlineContent, Length, Placement, RowHeight};
 
 /// What is at the selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +37,8 @@ pub struct ImageContext {
     pub width: Length,
     /// Display height.
     pub height: Length,
+    /// The part of the picture shown; `None` for all of it.
+    pub crop: Option<ImageCrop>,
     /// The selection is exactly this image.
     pub selected: bool,
 }
@@ -158,6 +160,7 @@ impl Editor<'_> {
                     alt: i.alt,
                     width: i.width,
                     height: i.height,
+                    crop: i.crop,
                     selected,
                 })
             }

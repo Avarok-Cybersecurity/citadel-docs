@@ -80,8 +80,9 @@ pub use caret::{CaretFormatting, ParagraphKey};
 pub use caret_list::{CaretList, CaretListKind};
 pub use commands::{Command, Created, DeleteUnit, MarkKind, MIN_COLUMN_WIDTH, MIN_ROW_HEIGHT};
 pub use editor::{
-    AddedImage, Applied, EditContext, Editor, GridCell, ImageContext, PeerView, RemoteApplied,
-    StyleEntry, TableContext, TableFrame, TableSizes, MAX_SELECTION_TEXT_BYTES,
+    AddedImage, Applied, EditContext, Editor, GridCell, ImageContext, ImageFrame, Landing,
+    PeerView, RemoteApplied, StyleEntry, TableContext, TableFrame, TableSizes,
+    MAX_SELECTION_TEXT_BYTES,
 };
 pub use error::EditError;
 pub use ime::Composition;

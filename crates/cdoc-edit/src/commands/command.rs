@@ -4,8 +4,8 @@ use super::kinds::{DeleteUnit, MarkKind};
 use crate::position::{Position, Selection};
 use cdoc_crdt::Furniture;
 use cdoc_model::{
-    builtin::ListKind, BreakKind, Comment, ContentId, FootnoteId, HeaderFooterKind, Length, NumId,
-    PageSetupPatch, ParagraphPatch, RowHeight, RunPatch, StyleId,
+    builtin::ListKind, BreakKind, Comment, ContentId, FootnoteId, HeaderFooterKind, ImageCrop,
+    Length, NumId, PageSetupPatch, ParagraphPatch, RowHeight, RunPatch, StyleId,
 };
 
 /// An editing command.
@@ -114,6 +114,22 @@ pub enum Command {
     RemoveLink,
     /// The selected image's alternative text; empty removes it.
     SetImageAlt(String),
+    /// The selected image's display size.
+    SetImageSize {
+        /// Width.
+        width: Length,
+        /// Height.
+        height: Length,
+    },
+    /// The selected image's crop, `None` for all of it, at the scale it is shown at.
+    SetImageCrop(Option<ImageCrop>),
+    /// Move the image just after `from` to the gap `to`, and select it there.
+    MoveImage {
+        /// The gap before the image.
+        from: Position,
+        /// Where it goes.
+        to: Position,
+    },
     /// Anchor a comment (id, author, date from the caller) on the selection or the word at
     /// the caret.
     InsertComment(Comment),

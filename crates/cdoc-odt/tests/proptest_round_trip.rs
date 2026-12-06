@@ -48,12 +48,13 @@ const PARKED: [&str; 34] = [
 ];
 
 /// Constructs written as their nearest ODF equivalent.
-const NEAREST: [&str; 5] = [
+const NEAREST: [&str; 6] = [
     "a footnote nothing refers to written as a note in the first paragraph",
     "a first-page header or footer without a title page kept in an unused master page",
     "a deleted page or column break written as a break",
     "a footnote referenced more than once; later references written as note references",
     "a comment anchored on separate ranges written as one annotation per range",
+    "a picture crop (the whole picture is written)",
 ];
 
 fn expected_loss(what: &str) -> bool {

@@ -15,6 +15,7 @@ pub mod borders;
 pub mod builtin;
 pub mod fields;
 pub mod ids;
+pub mod image_crop;
 pub mod image_probe;
 pub mod inline;
 pub mod loss;
@@ -48,6 +49,7 @@ pub use fields::{FormField, FormFieldKind, PageAnchor, SignatureField};
 pub use ids::{
     AbstractNumId, CommentId, ContentId, FieldId, FootnoteId, NumId, RevisionId, StyleId,
 };
+pub use image_crop::{ImageCrop, Uncropped, CROP_WHOLE};
 pub use inline::{
     BreakKind, Field, FieldKind, Inline, InlineContent, InlineImage, Link, Marks, Revision,
     RevisionKind, TextRun,

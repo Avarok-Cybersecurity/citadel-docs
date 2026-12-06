@@ -31,6 +31,7 @@ pub(crate) fn image(
             width,
             height,
             alt: None,
+            crop: None,
         }),
     )
 }

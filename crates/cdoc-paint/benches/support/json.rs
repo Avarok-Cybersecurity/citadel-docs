@@ -126,6 +126,7 @@ fn draw(d: &Draw) -> JDraw {
         Draw::Image {
             rect: r,
             content_id,
+            ..
         } => JDraw::Image {
             rect: rect(*r),
             content_id: content_id.as_str().to_owned(),

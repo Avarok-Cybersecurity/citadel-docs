@@ -84,9 +84,10 @@ fn glyph_run(run: &GlyphRun, faces: &mut [FaceBuild<'_>]) -> Result<Op, PaintErr
     })
 }
 
-fn draw(d: &Draw, faces: &mut [FaceBuild<'_>]) -> Result<Op, PaintError> {
+/// A drawing's operations: one, or for a cropped image the image inside a clip to its box.
+fn draw(d: &Draw, faces: &mut [FaceBuild<'_>], ops: &mut Vec<Op>) -> Result<(), PaintError> {
     let opaque = |c: &cdoc_model::Color| Rgba::opaque(*c);
-    Ok(match d {
+    let op = match d {
         Draw::Text(run) => glyph_run(run, faces)?,
         Draw::Rule {
             from,
@@ -116,11 +117,26 @@ fn draw(d: &Draw, faces: &mut [FaceBuild<'_>]) -> Result<Op, PaintError> {
             width: *width,
             colour: opaque(colour),
         },
-        Draw::Image { rect, content_id } => Op::Image {
-            rect: *rect,
-            content_id: content_id.as_str().to_owned(),
-        },
-    })
+        Draw::Image {
+            rect,
+            content_id,
+            clip,
+        } => {
+            let image = Op::Image {
+                rect: *rect,
+                content_id: content_id.as_str().to_owned(),
+            };
+            match clip {
+                Some(clip) => {
+                    ops.extend([Op::ClipPush(*clip), image]);
+                    Op::ClipPop
+                }
+                None => image,
+            }
+        }
+    };
+    ops.push(op);
+    Ok(())
 }
 
 fn page(
@@ -132,7 +148,7 @@ fn page(
     let number = u32::try_from(number).map_err(|_| PaintError::TooLarge)?;
     let mut ops = Vec::with_capacity(page.draws.len() + page.links.len() + 1);
     for d in &page.draws {
-        ops.push(draw(d, faces)?);
+        draw(d, faces, &mut ops)?;
     }
     ops.extend(page.links.iter().map(|link| Op::Link {
         rect: link.rect,
@@ -156,7 +172,7 @@ fn page(
 }
 
 /// The layout's `pages` (zero-based, in the order given) as a display list. Every drawing
-/// becomes one operation in the same order; each page's links follow its drawings, and its
+/// becomes one operation in the same order (a cropped image three: a clip around it); each page's links follow its drawings, and its
 /// signature fields follow its links, and its caret lines follow them. The document table is
 /// the whole layout's. Every face
 /// of the layout is in the face table (so face ids mean the same in a partial list), each

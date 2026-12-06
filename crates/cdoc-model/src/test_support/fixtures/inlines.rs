@@ -76,6 +76,7 @@ pub(super) fn widgets() -> Vec<Inline> {
             width: Length::from_inches(2.0),
             height: Length::from_inches(1.0),
             alt: Some("a picture".to_owned()),
+            crop: None,
         })),
         Inline::plain(InlineContent::Break {
             kind: BreakKind::Line,

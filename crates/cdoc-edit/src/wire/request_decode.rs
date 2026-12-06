@@ -73,14 +73,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, DecodeError> {
             row: u32_of(&mut r, "row")?,
             height: super::tables::read_row_height(&mut r)?,
         }),
-        0x20 => c(Command::InsertImage {
-            content_id: ContentId::new(r.str()?),
-            size: Some((length(&mut r)?, length(&mut r)?)),
-        }),
-        0x26 => c(Command::InsertImage {
-            content_id: ContentId::new(r.str()?),
-            size: None,
-        }),
+        0x20 | 0x26..=0x2A => c(image(op, &mut r)?),
         0x21 => c(Command::InsertFootnote(Some(FootnoteId(u32_of(
             &mut r,
             "footnote id",
@@ -88,7 +81,6 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, DecodeError> {
         0x25 => c(Command::InsertFootnote(None)),
         0x22 => c(Command::InsertLink(r.str()?.to_owned())),
         0x23 => c(Command::RemoveLink),
-        0x27 => c(Command::SetImageAlt(r.str()?.to_owned())),
         0x24 => c(Command::InsertComment(read_value!(r))),
         0x30 => c(Command::Replace {
             from: r.position()?,
@@ -115,6 +107,30 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, DecodeError> {
     };
     r.finish()?;
     Ok(req)
+}
+
+/// The image commands: insert, alternative text, size, crop and move.
+fn image(op: u8, r: &mut Reader<'_>) -> Result<Command, DecodeError> {
+    Ok(match op {
+        0x20 => Command::InsertImage {
+            content_id: ContentId::new(r.str()?),
+            size: Some((length(r)?, length(r)?)),
+        },
+        0x26 => Command::InsertImage {
+            content_id: ContentId::new(r.str()?),
+            size: None,
+        },
+        0x27 => Command::SetImageAlt(r.str()?.to_owned()),
+        0x28 => Command::SetImageSize {
+            width: length(r)?,
+            height: length(r)?,
+        },
+        0x29 => Command::SetImageCrop(super::image::read_crop(r)?),
+        _ => Command::MoveImage {
+            from: r.position()?,
+            to: r.position()?,
+        },
+    })
 }
 
 /// The requests that are not document commands.

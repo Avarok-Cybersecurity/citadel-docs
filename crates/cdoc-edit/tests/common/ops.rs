@@ -29,7 +29,7 @@ pub fn op() -> impl Strategy<Value = Op> {
 }
 
 /// How many command numbers [`command`] maps.
-pub const COMMANDS: u8 = 42;
+pub const COMMANDS: u8 = 45;
 
 /// The command that replaces a field ([`super::fields::replace_field`]).
 pub const REPLACE_FIELD: u8 = 41;
@@ -130,8 +130,8 @@ pub fn command(e: &Editor<'_>, c: u8, a: u16, b: u16, serial: usize) -> Command 
     }
 }
 
-/// The commands past 36: a cell split, a table's sizes, a picture's alternative text and a
-/// field replaced.
+/// The commands past 36: a cell split, a table's sizes, a picture's alternative text, a
+/// field replaced, and a picture's size, crop and place.
 fn sized(e: &Editor<'_>, c: u8, a: u16, b: u16) -> Command {
     match c {
         37 => Command::SplitCell,
@@ -154,6 +154,7 @@ fn sized(e: &Editor<'_>, c: u8, a: u16, b: u16) -> Command {
         },
         40 => Command::SetImageAlt(["", "alt"][usize::from(a) % 2].to_owned()),
         REPLACE_FIELD => super::fields::replace_field(e, a),
+        42..=44 => super::images::command(e, c, a, b),
         _ => unreachable!("command {c} is past COMMANDS"),
     }
 }

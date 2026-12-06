@@ -7,11 +7,12 @@
 //! images      := "CDL" 0x01 count:varint (content_id:str mime:str byte_len:varint){count}
 //! ```
 
+use super::context::{opt, read_opt};
 use super::{Reader, Writer};
 use crate::editor::AddedImage;
 use cdoc_crdt::DecodeError;
 use cdoc_model::image_probe::ImageKind;
-use cdoc_model::{ContentId, ImageBytes, ImageLibrary};
+use cdoc_model::{ContentId, ImageBytes, ImageCrop, ImageLibrary};
 
 const MAGIC: &[u8; 4] = b"CDI\x01";
 const KINDS: [ImageKind; 2] = [ImageKind::Png, ImageKind::Jpeg];
@@ -109,4 +110,26 @@ pub fn decode_image_list(bytes: &[u8]) -> Result<Vec<(ContentId, String, usize)>
     }
     r.finish()?;
     Ok(out)
+}
+
+/// `opt<crop>`: the crop from each edge, in hundred-thousandths of the picture.
+pub(super) fn crop(w: &mut Writer, crop: Option<&ImageCrop>) {
+    opt(w, crop, |w, c| {
+        for v in [c.left, c.top, c.right, c.bottom] {
+            w.uvar(u64::from(v));
+        }
+    });
+}
+
+/// Reads [`crop`]'s output.
+pub(super) fn read_crop(r: &mut Reader<'_>) -> Result<Option<ImageCrop>, DecodeError> {
+    read_opt(r, |r| {
+        let mut edge = || u32::try_from(r.uvar()?).map_err(|_| DecodeError::OutOfRange("crop"));
+        Ok(ImageCrop {
+            left: edge()?,
+            top: edge()?,
+            right: edge()?,
+            bottom: edge()?,
+        })
+    })
 }
