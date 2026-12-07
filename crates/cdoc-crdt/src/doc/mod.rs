@@ -59,6 +59,8 @@ pub struct Doc {
     /// Each atom's payload as `(start, len)` in `atom_buf`, by `Content::Atom::index`; a
     /// deleted atom's is empty.
     pub(crate) atoms: Vec<(u32, u32)>,
+    /// Every inline atom held (payload index, unit id): what `hidden_fields` reads.
+    pub(crate) inline_atoms: Vec<(u32, Id)>,
     pub(crate) logs: BTreeMap<ClientId, ClientLog>,
     pub(crate) marks: Vec<MarkOp>,
     pub(crate) attrs: Attrs,
@@ -68,6 +70,9 @@ pub struct Doc {
     /// What garbage collection removed history below: a replica that does not hold all of it
     /// cannot take this replica's updates.
     pub(crate) floor: StateVector,
+    /// The legacy frontier: each client's operations below its clock here were written under
+    /// format version 2, and keep its order among concurrent inserts (`integrate.rs`).
+    pub(crate) legacy: StateVector,
     pub(crate) pending: Pending,
 }
 
@@ -82,12 +87,14 @@ impl Doc {
             text: String::new(),
             atom_buf: Vec::new(),
             atoms: Vec::new(),
+            inline_atoms: Vec::new(),
             logs: BTreeMap::new(),
             marks: Vec::new(),
             attrs: Attrs::new(),
             delete_ranges: Vec::new(),
             delete_ops: Vec::new(),
             floor: StateVector::empty(),
+            legacy: StateVector::empty(),
             pending: Pending::new(),
         }
     }

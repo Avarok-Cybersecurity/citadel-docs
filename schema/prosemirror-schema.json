@@ -190,6 +190,7 @@
       "attrs": [
         "alt",
         "contentId",
+        "crop",
         "height",
         "width"
       ],

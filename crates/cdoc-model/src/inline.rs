@@ -4,6 +4,7 @@
 
 use crate::fields::{FormField, SignatureField};
 use crate::ids::{CommentId, ContentId, FootnoteId, RevisionId};
+use crate::image_crop::ImageCrop;
 use crate::run::RunProperties;
 use crate::units::Length;
 use serde::{Deserialize, Serialize};
@@ -95,6 +96,9 @@ pub struct InlineImage {
     /// Alternative text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alt: Option<String>,
+    /// The part of the source shown; `None` shows all of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<ImageCrop>,
 }
 
 /// A break.

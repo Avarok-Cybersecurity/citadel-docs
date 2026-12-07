@@ -14,7 +14,7 @@ use cdoc_crdt::{from_model, to_model, ClientId, Doc};
 use cdoc_model::{Document, Report};
 use cdoc_pm::from_pm_json;
 
-/// ProseMirror JSON to a CRDT snapshot (format v2) written as `client`, and
+/// ProseMirror JSON to a CRDT snapshot (format v3) written as `client`, and
 /// `{"report", "problems"}` as JSON: the import shapes without the `pm` the snapshot replaces.
 pub fn pm_to_crdt_snapshot(pm_json: &str, client: u64) -> Result<(Vec<u8>, String), String> {
     let document = from_pm_json(pm_json).map_err(|e| e.to_string())?;

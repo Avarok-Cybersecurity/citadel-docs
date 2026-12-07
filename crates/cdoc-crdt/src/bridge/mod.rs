@@ -4,12 +4,17 @@
 
 mod atoms;
 mod build;
+mod columns;
+pub use columns::{columns, Column, ColumnKey};
 mod edit;
 mod entries;
 pub(crate) use entries::entry_value;
 mod fields;
 mod formats;
 mod from_model;
+mod open_table;
+mod repeats;
+pub use repeats::{hidden_fields, HiddenFields, HIDDEN};
 mod resolve;
 mod run_props;
 mod slice;
@@ -20,8 +25,8 @@ use crate::doc::EditError;
 use crate::item::AtomKind;
 use cdoc_model::{
     CellProperties, Comment, DocumentMeta, DocumentSettings, FootnoteId, HeaderFooterKind,
-    InlineContent, Length, Link, Numbering, ParagraphProperties, Revision, RowHeight,
-    SectionProperties, StyleSheet, TableProperties,
+    InlineContent, Link, Numbering, ParagraphProperties, Revision, RowHeight, SectionProperties,
+    StyleSheet, TableProperties,
 };
 use cdoc_model::{CommentId, RunProperties};
 
@@ -71,8 +76,8 @@ pub enum Atom {
     Table {
         /// Table properties.
         properties: TableProperties,
-        /// Grid column widths.
-        column_widths: Vec<Length>,
+        /// Grid columns, in order (`columns/mod.rs`).
+        columns: Vec<Column>,
     },
     /// A row start.
     Row {
@@ -111,8 +116,11 @@ impl Atom {
             Self::Paragraph(p) => (AtomKind::Paragraph, to_bytes(p)?),
             Self::Table {
                 properties,
-                column_widths,
-            } => (AtomKind::Table, to_bytes(&(properties, column_widths))?),
+                columns,
+            } => (
+                AtomKind::Table,
+                to_bytes(&(properties, columns::encode(columns)))?,
+            ),
             Self::Row { height, cant_split } => (AtomKind::Row, to_bytes(&(height, cant_split))?),
             Self::Cell { properties, header } => (AtomKind::Cell, to_bytes(&(properties, header))?),
             Self::End => (AtomKind::End, Vec::new()),
@@ -130,10 +138,10 @@ impl Atom {
             AtomKind::Footnote => Self::Footnote(from_bytes(payload)?),
             AtomKind::Paragraph => Self::Paragraph(from_bytes(payload)?),
             AtomKind::Table => {
-                let (properties, column_widths) = from_bytes(payload)?;
+                let (properties, stored) = from_bytes(payload)?;
                 Self::Table {
                     properties,
-                    column_widths,
+                    columns: columns::decode(stored)?,
                 }
             }
             AtomKind::Row => {

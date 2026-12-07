@@ -4,8 +4,8 @@ use super::kinds::{DeleteUnit, MarkKind};
 use crate::position::{Position, Selection};
 use cdoc_crdt::Furniture;
 use cdoc_model::{
-    builtin::ListKind, BreakKind, Comment, ContentId, FootnoteId, HeaderFooterKind, Length, NumId,
-    PageSetupPatch, ParagraphPatch, RunPatch, StyleId,
+    builtin::ListKind, BreakKind, Comment, ContentId, FootnoteId, HeaderFooterKind, ImageCrop,
+    Length, NumId, PageSetupPatch, ParagraphPatch, RowHeight, RunPatch, StyleId,
 };
 
 /// An editing command.
@@ -78,6 +78,24 @@ pub enum Command {
     DeleteTable,
     /// Merge the cells from the anchor's to the head's into one.
     MergeCells,
+    /// Split the caret's merged cell into one cell per grid slot it spans.
+    SplitCell,
+    /// Set the grid column widths of the table holding `at`, one per column.
+    SetColumnWidths {
+        /// A position in the table.
+        at: Position,
+        /// Each column's width, at least `MIN_COLUMN_WIDTH`.
+        widths: Vec<Length>,
+    },
+    /// Set the height rule of one row of the table holding `at`.
+    SetRowHeight {
+        /// A position in the table.
+        at: Position,
+        /// The row, from 0.
+        row: u32,
+        /// At least or exactly a height of at least `MIN_ROW_HEIGHT`; `None` fits the content.
+        height: Option<RowHeight>,
+    },
     /// An inline image.
     InsertImage {
         /// The image bytes' content id.
@@ -89,10 +107,29 @@ pub enum Command {
     /// A footnote reference at the caret and an empty footnote body, with the caller's id
     /// (document-local, unique) or, for `None`, one the editor picks and reports as created.
     InsertFootnote(Option<FootnoteId>),
-    /// Link the selection (or insert the URL as linked text).
+    /// Link the selection, re-point the link around the caret, or insert the URL as linked
+    /// text.
     InsertLink(String),
     /// Remove the link from the selection or the link around the caret.
     RemoveLink,
+    /// The selected image's alternative text; empty removes it.
+    SetImageAlt(String),
+    /// The selected image's display size.
+    SetImageSize {
+        /// Width.
+        width: Length,
+        /// Height.
+        height: Length,
+    },
+    /// The selected image's crop, `None` for all of it, at the scale it is shown at.
+    SetImageCrop(Option<ImageCrop>),
+    /// Move the image just after `from` to the gap `to`, and select it there.
+    MoveImage {
+        /// The gap before the image.
+        from: Position,
+        /// Where it goes.
+        to: Position,
+    },
     /// Anchor a comment (id, author, date from the caller) on the selection or the word at
     /// the caret.
     InsertComment(Comment),

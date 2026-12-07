@@ -3,7 +3,7 @@
 
 //! A laid-out sheet, and the document of sheets with what the backends need besides drawings.
 
-use super::{CaretLine, Draw, FaceKey, GlyphRun, Pt100, Rect};
+use super::{CaretLine, Draw, FaceKey, GlyphRun, Provenance, Pt100, Rect};
 use cdoc_model::FieldId;
 
 /// A clickable area on a page.
@@ -13,6 +13,16 @@ pub struct LinkArea {
     pub rect: Rect,
     /// The target URL, exactly as the model holds it; backends decide which schemes to honour.
     pub href: String,
+}
+
+/// A table cell of the body where it was drawn on a page: what the editor's table frame (its
+/// column and row borders, to resize) is read from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CellArea {
+    /// The cell: the path to its table, then its row and its index in the row.
+    pub from: Provenance,
+    /// Its box on this page (a row split by a page break has one on each).
+    pub rect: Rect,
 }
 
 /// One sheet.
@@ -30,6 +40,8 @@ pub struct Page {
     /// order they were set: the body's in flow order with each column's footnotes after it,
     /// then the header's and the footer's.
     pub lines: Vec<CaretLine>,
+    /// The body's table cells, in the order they were placed.
+    pub cells: Vec<CellArea>,
 }
 
 impl Page {
@@ -42,6 +54,7 @@ impl Page {
             draws: Vec::new(),
             links: Vec::new(),
             lines: Vec::new(),
+            cells: Vec::new(),
         }
     }
 

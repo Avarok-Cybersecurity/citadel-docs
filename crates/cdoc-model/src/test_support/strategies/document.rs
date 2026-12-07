@@ -7,12 +7,12 @@ use super::units::{
     comment_id, non_negative_length, positive_length, rfc3339, short_text, style_id,
 };
 use super::{distinct_by, opt, pick};
-use crate::ids::FootnoteId;
+use crate::ids::{FieldId, FootnoteId};
 use crate::notes::{Comment, Footnote};
 use crate::page::{Columns, Margins, Orientation, PageNumbering, PageSetup, PageSize};
 use crate::section::{HeaderFooter, HeaderFooterSet, Section, SectionProperties, SectionStart};
 use crate::style::{DocumentDefaults, Style, StyleKind, StyleSheet};
-use crate::{Document, DocumentMeta, DocumentSettings};
+use crate::{Document, DocumentMeta, DocumentSettings, InlineContent};
 use proptest::prelude::*;
 
 fn page_setup() -> BoxedStrategy<PageSetup> {
@@ -189,15 +189,40 @@ pub fn document() -> BoxedStrategy<Document> {
         prop::collection::vec(comment(), 0..=2),
     )
         .prop_map(
-            |(meta, settings, styles, numbering, sections, footnotes, comments)| Document {
-                meta,
-                settings,
-                styles,
-                numbering,
-                sections,
-                footnotes,
-                comments: distinct_by(comments, |c| c.id.clone()),
+            |(meta, settings, styles, numbering, sections, footnotes, comments)| {
+                let mut d = Document {
+                    meta,
+                    settings,
+                    styles,
+                    numbering,
+                    sections,
+                    footnotes,
+                    comments: distinct_by(comments, |c| c.id.clone()),
+                };
+                distinct_fields(&mut d);
+                d
             },
         )
         .boxed()
+}
+
+/// Repeated field ids renamed apart (`f`, then `f2`, `f3`, ...): a field id is unique within a
+/// document, as comment ids are.
+fn distinct_fields(d: &mut Document) {
+    let mut seen = std::collections::BTreeSet::new();
+    d.for_each_paragraph_mut(&mut |p| {
+        for inline in &mut p.inlines {
+            let id = match &mut inline.content {
+                InlineContent::FormField(f) => &mut f.id,
+                InlineContent::SignatureField(f) => &mut f.id,
+                _ => continue,
+            };
+            let base = id.as_str().to_owned();
+            let mut n = 1;
+            while !seen.insert(id.clone()) {
+                n += 1;
+                *id = FieldId::new(format!("{base}{n}"));
+            }
+        }
+    });
 }

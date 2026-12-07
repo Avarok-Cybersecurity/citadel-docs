@@ -64,6 +64,7 @@ impl Doc {
         write_header(&mut w, KIND_SNAPSHOT);
         sv.write(&mut w);
         gc.map_or(&self.floor, |plan| &plan.floor).write(&mut w);
+        self.legacy.write(&mut w);
         w.str(&out.section);
         w.usize(count);
         w.raw(&items);

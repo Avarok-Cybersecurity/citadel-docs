@@ -28,15 +28,24 @@ impl Editor<'_> {
             return Ok(None);
         };
         let sv = self.doc.state_vector();
-        let mut tx = Tx::new(&mut self.doc);
-        let mut failure = None;
+        // Replayed on a copy, adopted only whole: a step refused part-way (a peer's edit made
+        // the structure irregular) leaves the replica as it was. Replayed in place, the steps
+        // before it stayed in the replica but in no update, so no peer ever received them and
+        // the next update reached the peers waiting on them.
+        let mut trial = self.doc.clone();
+        let mut tx = Tx::new(&mut trial);
         for step in entry.steps.iter().rev() {
             // Steps later in this replay may name units an earlier one just restored as copies.
             let mut step = step.clone();
             map_step(&tx.remap.iter().copied().collect(), &mut step);
             if let Err(e) = invert(&mut tx, &step, &self.model) {
-                failure = Some(e);
-                break;
+                let stack = if undo {
+                    &mut self.history.undo
+                } else {
+                    &mut self.history.redo
+                };
+                stack.push(entry);
+                return Err(e);
             }
         }
         let remap = std::mem::take(&mut tx.remap);
@@ -44,15 +53,16 @@ impl Editor<'_> {
             steps: tx.steps,
             touched: tx.touched,
             attrs: tx.attrs,
-            structural: tx.structural,
+            // Restored units go back beside the units they were beside, which a peer may have
+            // deleted since: text whose paragraph is gone lands outside any paragraph, which
+            // changes the outline though no structural atom moved. So a replay rebuilds it.
+            structural: true,
             outline: None,
         };
+        self.doc = trial;
         let steps = parts.steps.clone();
         let changed = parts.changed(&self.doc, &sv);
         let pages = self.finish(parts)?;
-        if let Some(e) = failure {
-            return Err(e);
-        }
         self.history.remap(&remap);
         let mut entry = entry;
         let map = remap.iter().copied().collect();

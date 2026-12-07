@@ -19,9 +19,11 @@ macro_rules! read_value {
 }
 
 mod chunks;
+mod context;
 mod formatting;
 mod gc;
 mod image;
+mod image_frames;
 mod peer;
 mod rects;
 mod remote;
@@ -33,11 +35,13 @@ mod styles;
 mod tables;
 
 pub use chunks::{decode_chunks, encode_chunks};
+pub use context::{decode_context, decode_frames, encode_context, encode_frames};
 pub use gc::{decode_collected, decode_known, encode_collected, encode_known};
 pub use image::{
     decode_added_image, decode_image, decode_image_list, encode_added_image, encode_image,
     encode_image_list,
 };
+pub use image_frames::{decode_image_frames, decode_landing, encode_image_frames, encode_landing};
 pub use peer::{decode_peer_view, encode_peer_view};
 pub use rects::{decode_rects, encode_rects};
 pub use remote::Remote;

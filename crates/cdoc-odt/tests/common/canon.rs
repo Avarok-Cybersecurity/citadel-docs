@@ -86,5 +86,14 @@ pub fn canonical(mut doc: Document) -> Document {
     doc.for_each_table_mut(&mut placed_cells_only);
     let _ = cdoc_pkg::repair_references(&mut doc);
     doc.normalize();
+    // ODF clips by lengths of the picture's own size, which the writer does not know: a crop
+    // is reported and the whole picture written.
+    doc.for_each_paragraph_mut(&mut |p| {
+        for inline in &mut p.inlines {
+            if let cdoc_model::InlineContent::Image(img) = &mut inline.content {
+                img.crop = None;
+            }
+        }
+    });
     doc
 }

@@ -4,7 +4,7 @@
 mod grid;
 
 use crate::context::Ctx;
-use crate::fragment::{Block, Fragment};
+use crate::fragment::{Block, Fragment, Mark};
 use crate::ir::{Draw, Pt100, Rect};
 use crate::labels::Counters;
 use crate::stack::stack;
@@ -175,15 +175,18 @@ fn draw_cell(
         .borders
         .as_ref()
         .or(table.properties.borders.as_ref());
+    let rect = Rect {
+        x,
+        y: top,
+        width,
+        height,
+    };
     if let Some(borders) = borders {
-        strip.draws.extend(grid::edges(
-            borders,
-            Rect {
-                x,
-                y: top,
-                width,
-                height,
-            },
-        ));
+        strip.draws.extend(grid::edges(borders, rect));
     }
+    let at = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    strip.marks.push(Mark::Cell {
+        path: vec![at(cell.row), at(cell.index)],
+        rect,
+    });
 }

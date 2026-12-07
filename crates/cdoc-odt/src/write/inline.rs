@@ -97,6 +97,12 @@ impl Writer<'_> {
         if let Some(alt) = &img.alt {
             frame = frame.child(Node::new("svg:desc").text(alt));
         }
+        if img.crop.is_some_and(|c| !c.is_none()) {
+            let part = self.log.part.clone();
+            self.log
+                .report
+                .note(&part, "a picture crop (the whole picture is written)");
+        }
         line.element(frame);
         line.space.visible();
         Ok(())

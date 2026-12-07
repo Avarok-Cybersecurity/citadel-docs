@@ -88,7 +88,9 @@ impl Doc {
                 (chars, Content::Text { start, bytes })
             }
             Body::Atom(kind, payload) => {
-                let index = self.push_atom(&payload).ok_or(EditError::TooLarge)?;
+                let index = self
+                    .push_atom(kind, id, &payload)
+                    .ok_or(EditError::TooLarge)?;
                 (1, Content::Atom { index, kind })
             }
         };

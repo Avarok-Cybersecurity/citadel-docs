@@ -3,7 +3,10 @@
 
 #![allow(dead_code, reason = "each test target uses a different part")]
 
+pub mod fields;
+pub mod images;
 pub mod ops;
+pub mod tables;
 
 use cdoc_crdt::{to_model, ClientId};
 use cdoc_edit::{Command, Editor, Position, Selection};

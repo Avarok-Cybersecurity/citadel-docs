@@ -166,9 +166,10 @@ fn a_limit_below_the_frame_is_refused_by_name() {
         d.encode_diff_chunked(&StateVector::empty(), 5),
         Err(ChunkError::LimitBelowFrame {
             max_bytes: 5,
-            frame: 7
+            // Header 5, floor 1, legacy frontier 1, client count 1.
+            frame: 8
         })
     );
-    let empty = d.encode_diff_chunked(&d.state_vector(), 7).unwrap();
+    let empty = d.encode_diff_chunked(&d.state_vector(), 8).unwrap();
     assert_eq!(empty, vec![d.encode_diff(&d.state_vector())]);
 }

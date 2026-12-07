@@ -42,7 +42,7 @@ impl Writer {
                 Block::Table(t) => {
                     self.atom(&Atom::Table {
                         properties: t.properties.clone(),
-                        column_widths: t.column_widths.clone(),
+                        columns: super::columns(&t.column_widths),
                     })?;
                     for row in &t.rows {
                         self.atom(&Atom::Row {

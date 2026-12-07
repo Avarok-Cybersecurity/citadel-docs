@@ -60,14 +60,20 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, DecodeError> {
         0x16 => c(Command::DeleteColumn),
         0x17 => c(Command::DeleteTable),
         0x18 => c(Command::MergeCells),
-        0x20 => c(Command::InsertImage {
-            content_id: ContentId::new(r.str()?),
-            size: Some((length(&mut r)?, length(&mut r)?)),
+        0x1A => c(Command::SplitCell),
+        0x1B => c(Command::SetColumnWidths {
+            at: r.position()?,
+            widths: {
+                let n = r.usize()?;
+                (0..n).map(|_| length(&mut r)).collect::<Result<_, _>>()?
+            },
         }),
-        0x26 => c(Command::InsertImage {
-            content_id: ContentId::new(r.str()?),
-            size: None,
+        0x1C => c(Command::SetRowHeight {
+            at: r.position()?,
+            row: u32_of(&mut r, "row")?,
+            height: super::tables::read_row_height(&mut r)?,
         }),
+        0x20 | 0x26..=0x2A => c(image(op, &mut r)?),
         0x21 => c(Command::InsertFootnote(Some(FootnoteId(u32_of(
             &mut r,
             "footnote id",
@@ -101,6 +107,30 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, DecodeError> {
     };
     r.finish()?;
     Ok(req)
+}
+
+/// The image commands: insert, alternative text, size, crop and move.
+fn image(op: u8, r: &mut Reader<'_>) -> Result<Command, DecodeError> {
+    Ok(match op {
+        0x20 => Command::InsertImage {
+            content_id: ContentId::new(r.str()?),
+            size: Some((length(r)?, length(r)?)),
+        },
+        0x26 => Command::InsertImage {
+            content_id: ContentId::new(r.str()?),
+            size: None,
+        },
+        0x27 => Command::SetImageAlt(r.str()?.to_owned()),
+        0x28 => Command::SetImageSize {
+            width: length(r)?,
+            height: length(r)?,
+        },
+        0x29 => Command::SetImageCrop(super::image::read_crop(r)?),
+        _ => Command::MoveImage {
+            from: r.position()?,
+            to: r.position()?,
+        },
+    })
 }
 
 /// The requests that are not document commands.

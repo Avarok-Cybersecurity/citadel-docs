@@ -3,10 +3,10 @@
 
 use super::{delete, done, Ctx, Outcome};
 use crate::error::EditError;
-use crate::outline::Owner;
+use crate::outline::{Outline, Owner};
 use crate::position::{Position, Selection};
 use crate::text::paragraph;
-use cdoc_crdt::{fold_blocks, slice, Atom, AtomKind};
+use cdoc_crdt::{fold_blocks, slice, Atom, AtomKind, Doc};
 use cdoc_model::{
     Block, Border, BorderStyle, BorderWidth, Borders, CellProperties, Length, ParagraphProperties,
     Table, TableProperties, TableWidth,
@@ -23,70 +23,76 @@ pub(crate) struct TableAt {
     pub(crate) caret: (usize, usize),
 }
 
+/// The visible index of outline node `n`.
+pub(crate) fn node_index(doc: &Doc, outline: &Outline, n: usize) -> Result<usize, EditError> {
+    let id = outline.nodes.get(n).ok_or(EditError::UnknownPosition)?.id;
+    Ok(doc.locate(id).ok_or(EditError::UnknownPosition)?.index)
+}
+
+/// The cell node holding caret gap `gap`.
+pub(crate) fn cell_at(doc: &Doc, outline: &Outline, gap: usize) -> Result<usize, EditError> {
+    let (p, _) = paragraph(doc, outline, gap)?;
+    outline.nodes[p]
+        .parent
+        .filter(|&c| outline.nodes[c].kind == AtomKind::Cell)
+        .ok_or(EditError::NotApplicable("the caret is not in a table"))
+}
+
+/// The table whose cell holds `cell`.
+pub(crate) fn table_of(doc: &Doc, outline: &Outline, cell: usize) -> Result<TableAt, EditError> {
+    if !outline.regular {
+        return Err(EditError::Irregular);
+    }
+    let nodes = &outline.nodes;
+    let row = nodes[cell].parent.ok_or(EditError::Irregular)?;
+    let table = nodes[row].parent.ok_or(EditError::Irregular)?;
+    let end = nodes[table].end.ok_or(EditError::Irregular)?;
+    let mut rows: Vec<(usize, Vec<usize>)> = Vec::new();
+    let mut caret = (0, 0);
+    for n in table + 1..end {
+        match nodes[n].kind {
+            AtomKind::Row if nodes[n].parent == Some(table) => rows.push((n, Vec::new())),
+            AtomKind::Cell
+                if nodes[n]
+                    .parent
+                    .is_some_and(|r| nodes[r].parent == Some(table)) =>
+            {
+                let row = rows.len().checked_sub(1).ok_or(EditError::Irregular)?;
+                if n == cell {
+                    caret = (row, rows[row].1.len());
+                }
+                rows[row].1.push(n);
+            }
+            _ => {}
+        }
+    }
+    let range = node_index(doc, outline, table)?..node_index(doc, outline, end)? + 1;
+    let Some(Block::Table(model)) = fold_blocks(slice(doc, range)?).into_iter().next() else {
+        return Err(EditError::Irregular);
+    };
+    Ok(TableAt {
+        table,
+        end,
+        rows,
+        model,
+        caret,
+    })
+}
+
 impl Ctx<'_, '_> {
     /// The visible index of node `n`.
     pub(crate) fn node_index(&self, n: usize) -> Result<usize, EditError> {
-        let id = self
-            .outline
-            .nodes
-            .get(n)
-            .ok_or(EditError::UnknownPosition)?
-            .id;
-        Ok(self
-            .tx
-            .doc
-            .locate(id)
-            .ok_or(EditError::UnknownPosition)?
-            .index)
+        node_index(self.tx.doc, &self.outline, n)
     }
 
     /// The cell node holding caret gap `gap`.
     pub(crate) fn cell_at(&self, gap: usize) -> Result<usize, EditError> {
-        let (p, _) = paragraph(self.tx.doc, &self.outline, gap)?;
-        self.outline.nodes[p]
-            .parent
-            .filter(|&c| self.outline.nodes[c].kind == AtomKind::Cell)
-            .ok_or(EditError::NotApplicable("the caret is not in a table"))
+        cell_at(self.tx.doc, &self.outline, gap)
     }
 
     /// The table whose cell holds `cell`.
     pub(crate) fn table_of(&self, cell: usize) -> Result<TableAt, EditError> {
-        self.require_regular()?;
-        let nodes = &self.outline.nodes;
-        let row = nodes[cell].parent.ok_or(EditError::Irregular)?;
-        let table = nodes[row].parent.ok_or(EditError::Irregular)?;
-        let end = nodes[table].end.ok_or(EditError::Irregular)?;
-        let mut rows: Vec<(usize, Vec<usize>)> = Vec::new();
-        let mut caret = (0, 0);
-        for n in table + 1..end {
-            match nodes[n].kind {
-                AtomKind::Row if nodes[n].parent == Some(table) => rows.push((n, Vec::new())),
-                AtomKind::Cell
-                    if nodes[n]
-                        .parent
-                        .is_some_and(|r| nodes[r].parent == Some(table)) =>
-                {
-                    let row = rows.len().checked_sub(1).ok_or(EditError::Irregular)?;
-                    if n == cell {
-                        caret = (row, rows[row].1.len());
-                    }
-                    rows[row].1.push(n);
-                }
-                _ => {}
-            }
-        }
-        let range = self.node_index(table)?..self.node_index(end)? + 1;
-        let Some(Block::Table(model)) = fold_blocks(slice(self.tx.doc, range)?).into_iter().next()
-        else {
-            return Err(EditError::Irregular);
-        };
-        Ok(TableAt {
-            table,
-            end,
-            rows,
-            model,
-            caret,
-        })
+        table_of(self.tx.doc, &self.outline, cell)
     }
 
     /// The units of cell node `cell` (its start atom to the next cell, row or table end).
@@ -171,7 +177,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_>, rows: u32, cols: u32) -> Result<Outc
             borders: Some(grid()),
             cell_padding: None,
         },
-        column_widths: vec![Length(width); cols as usize],
+        columns: cdoc_crdt::columns(&vec![Length(width); cols as usize]),
     };
     let mut put = |ctx: &mut Ctx<'_, '_>, atom: &Atom| -> Result<(), EditError> {
         ctx.tx.insert_atom(at, atom)?;

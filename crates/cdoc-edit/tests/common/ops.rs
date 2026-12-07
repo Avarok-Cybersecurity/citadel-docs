@@ -1,11 +1,11 @@
 //! Random editing operations, shared by the property tests.
 
-use super::at;
+use super::{at, check, editor, peer, ROOM};
 use cdoc_crdt::Furniture;
 use cdoc_edit::{Command, DeleteUnit, EditError, Editor, MarkKind, Selection};
 use cdoc_model::{
     Alignment, BreakKind, Comment, CommentId, ContentId, FontSize, FootnoteId, HeaderFooterKind,
-    Length, NumId, ParagraphPatch, RunPatch, StyleId,
+    Length, NumId, ParagraphPatch, RowHeight, RunPatch, StyleId,
 };
 use proptest::prelude::*;
 
@@ -29,7 +29,10 @@ pub fn op() -> impl Strategy<Value = Op> {
 }
 
 /// How many command numbers [`command`] maps.
-pub const COMMANDS: u8 = 37;
+pub const COMMANDS: u8 = 45;
+
+/// The command that replaces a field ([`super::fields::replace_field`]).
+pub const REPLACE_FIELD: u8 = 41;
 
 const TEXTS: [&str; 6] = ["a", "word", " ", "two words", "line\nbreak", "tab\there"];
 
@@ -122,7 +125,37 @@ pub fn command(e: &Editor<'_>, c: u8, a: u16, b: u16, serial: usize) -> Command 
                 .get(usize::from(a) % e.model().footnotes.len().max(1))
                 .map_or(FootnoteId(1), |f| f.id),
         ),
-        _ => Command::ReturnToBody,
+        36 => Command::ReturnToBody,
+        _ => sized(e, c, a, b),
+    }
+}
+
+/// The commands past 36: a cell split, a table's sizes, a picture's alternative text, a
+/// field replaced, and a picture's size, crop and place.
+fn sized(e: &Editor<'_>, c: u8, a: u16, b: u16) -> Command {
+    match c {
+        37 => Command::SplitCell,
+        38 => Command::SetColumnWidths {
+            at: e.selection().head,
+            widths: vec![Length(1800 + i32::from(b % 6000)); 1 + usize::from(a % 4)],
+        },
+        39 => Command::SetRowHeight {
+            at: e.selection().head,
+            row: u32::from(a % 3),
+            height: [
+                None,
+                Some(RowHeight::AtLeast {
+                    height: Length(900 + i32::from(b % 3000)),
+                }),
+                Some(RowHeight::Exact {
+                    height: Length(900 + i32::from(b % 3000)),
+                }),
+            ][usize::from(b) % 3],
+        },
+        40 => Command::SetImageAlt(["", "alt"][usize::from(a) % 2].to_owned()),
+        REPLACE_FIELD => super::fields::replace_field(e, a),
+        42..=44 => super::images::command(e, c, a, b),
+        _ => unreachable!("command {c} is past COMMANDS"),
     }
 }
 
@@ -176,4 +209,37 @@ fn run(
             None
         }
     }
+}
+
+/// Delivers the updates in `from` to `to`, in the order they were made.
+pub fn deliver(to: &mut Editor<'_>, from: &mut Vec<Vec<u8>>) {
+    for update in from.drain(..) {
+        let r = to.apply_remote(&update, ROOM).expect("applies");
+        assert!(r.missing.is_empty(), "updates arrive in order");
+    }
+}
+
+/// Runs `ops` (replica A when the first flag is set, delivering both ways when the last is) on
+/// the kitchen sink; the replicas converge and stay valid. The document they hold.
+pub fn converge(ops: &[(bool, Op, bool)]) -> cdoc_model::Document {
+    let mut a = editor(&cdoc_model::test_support::fixtures::kitchen_sink(), 1);
+    let mut b = peer(&a, 2);
+    let (mut to_b, mut to_a) = (Vec::new(), Vec::new());
+    for (k, (on_a, o, sync_now)) in ops.iter().enumerate() {
+        if *on_a {
+            to_b.extend(apply_on_peer(&mut a, o, k));
+        } else {
+            to_a.extend(apply_on_peer(&mut b, o, k));
+        }
+        if *sync_now {
+            deliver(&mut b, &mut to_b);
+            deliver(&mut a, &mut to_a);
+        }
+    }
+    deliver(&mut b, &mut to_b);
+    deliver(&mut a, &mut to_a);
+    assert_eq!(a.model(), b.model());
+    check(&a);
+    check(&b);
+    a.model().clone()
 }

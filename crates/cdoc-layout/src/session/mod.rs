@@ -21,6 +21,7 @@ mod furnish;
 mod hash;
 mod measure;
 mod record;
+mod renumber;
 mod run;
 mod splice;
 

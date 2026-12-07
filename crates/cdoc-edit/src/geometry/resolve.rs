@@ -69,7 +69,7 @@ impl<'a> Resolver<'a> {
     /// The paragraph a line of `from` belongs to: its id. `None` only when the outline is
     /// irregular (the layout then lays out a repaired document the outline cannot follow).
     pub(super) fn paragraph(&mut self, from: &Provenance) -> Result<Option<Id>, EditError> {
-        let found = self.find(from);
+        let found = self.find(from.region, &from.path);
         match found {
             Some(n) if self.outline.nodes[n].kind == AtomKind::Paragraph => {
                 Ok(Some(self.outline.nodes[n].id))
@@ -79,10 +79,20 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    fn find(&mut self, from: &Provenance) -> Option<usize> {
-        let (&first, rest) = from.path.split_first()?;
+    /// The cell node a table cell's provenance names (its table's path, then row and index in
+    /// the row); `None` when the outline cannot follow it.
+    pub(super) fn cell(&mut self, from: &Provenance) -> Option<usize> {
+        let (table, step) = from.path.split_at(from.path.len().checked_sub(2)?);
+        let table = self.find(from.region, table)?;
+        let row = *self.children(table).get(usize::try_from(step[0]).ok()?)?;
+        let cell = *self.children(row).get(usize::try_from(step[1]).ok()?)?;
+        (self.outline.nodes[cell].kind == AtomKind::Cell).then_some(cell)
+    }
+
+    fn find(&mut self, region: Region, path: &[u32]) -> Option<usize> {
+        let (&first, rest) = path.split_first()?;
         let first = usize::try_from(first).ok()?;
-        let mut node = match from.region {
+        let mut node = match region {
             Region::Body { section } => {
                 let section = usize::try_from(section).ok()?;
                 *self.outline.sections.get(section)?.1.get(first)?

@@ -206,6 +206,7 @@ impl Doc {
         let mut w = Writer::new();
         write_header(&mut w, KIND_UPDATE);
         self.floor.write(&mut w);
+        self.legacy.write(&mut w);
         let clients: Vec<_> = self
             .logs
             .iter()

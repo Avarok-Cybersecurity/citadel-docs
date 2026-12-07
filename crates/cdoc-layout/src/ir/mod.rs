@@ -18,7 +18,7 @@ mod units;
 
 pub use caret::{CaretLine, CaretStop, Provenance, Region};
 pub use glyphs::{cluster_text, GlyphRun, PlacedGlyph};
-pub use page::{Layout, LinkArea, OutlineEntry, Page, SignaturePlacement, Warning};
+pub use page::{CellArea, Layout, LinkArea, OutlineEntry, Page, SignaturePlacement, Warning};
 pub use units::{SpanKind, UnitSpan, Units};
 
 use cdoc_model::Color;
@@ -133,10 +133,12 @@ pub enum Draw {
     /// An image, by the rectangle it fills; the bytes arrive at the backend through its image
     /// port.
     Image {
-        /// Where.
+        /// Where the whole image is drawn.
         rect: Rect,
         /// The model's content id.
         content_id: cdoc_model::ContentId,
+        /// The box a cropped image is clipped to; `None` shows all of `rect`.
+        clip: Option<Rect>,
     },
 }
 
@@ -186,9 +188,14 @@ impl Draw {
                 width,
                 colour,
             },
-            Self::Image { rect, content_id } => Self::Image {
+            Self::Image {
+                rect,
+                content_id,
+                clip,
+            } => Self::Image {
                 rect: rect.shifted(dx, dy),
                 content_id,
+                clip: clip.map(|c| c.shifted(dx, dy)),
             },
         }
     }

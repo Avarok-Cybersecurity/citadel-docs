@@ -14,7 +14,7 @@ use crate::id::{ClientId, Id, StateVector};
 use crate::item::{Content, Item};
 use crate::seq::Seq;
 use crate::update::ops::{Body, Op};
-use crate::update::wire::{read_body, read_header, tag_of, KIND_SNAPSHOT};
+use crate::update::wire::{read_body, read_header, tag_of, KIND_SNAPSHOT, VERSION_2};
 use crate::update::{holds_only_base, is_base, NOT_BASE};
 use std::borrow::Cow;
 
@@ -26,18 +26,25 @@ impl Doc {
     /// Loads a snapshot into a replica that will write as `client`.
     pub fn decode_snapshot(bytes: &[u8], client: ClientId) -> Result<Self, DecodeError> {
         let mut r = Reader::new(bytes);
-        read_header(&mut r, KIND_SNAPSHOT)?;
+        let version = read_header(&mut r, KIND_SNAPSHOT)?;
         let sv = StateVector::read(&mut r)?;
         let floor = StateVector::read(&mut r)?;
         if !sv.covers(&floor) {
             return Err(bad("a GC floor past the state vector"));
         }
+        // A version 2 snapshot is all format 2 operations.
+        let legacy = if version == VERSION_2 {
+            sv.clone()
+        } else {
+            StateVector::read(&mut r)?
+        };
         let clients: Vec<(ClientId, u64)> = sv.iter().collect();
         let section = r.str()?;
         // One scan here spares a character count per text item.
         let ascii = section.is_ascii();
         let mut doc = Self::new(client);
         doc.floor = floor;
+        doc.legacy = legacy;
         section.clone_into(&mut doc.text);
         let mut entries: Vec<Vec<(u64, Entry)>> = vec![Vec::new(); clients.len()];
         let mut offset = 0usize;
@@ -75,7 +82,7 @@ impl Doc {
                     bytes: u32::try_from(text.len()).map_err(|_| bad("text size"))?,
                 },
                 Body::Atom(kind, payload) => {
-                    let index = doc.push_atom(&payload).ok_or(bad("atoms"))?;
+                    let index = doc.push_atom(kind, id, &payload).ok_or(bad("atoms"))?;
                     Content::Atom { index, kind }
                 }
                 Body::Gone => Content::Gone,

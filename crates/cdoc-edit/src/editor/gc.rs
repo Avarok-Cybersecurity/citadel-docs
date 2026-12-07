@@ -20,6 +20,8 @@ impl Editor<'_> {
         let anchor = self.selection.anchor.index(&self.doc)?;
         let head = self.selection.head.index(&self.doc)?;
         let collected = self.doc.gc(known)?;
+        // The replica was reloaded: its inline atoms are numbered afresh.
+        self.hidden = cdoc_crdt::HiddenFields::new(&self.doc)?;
         let at = |g| Position::at(&self.doc, g).ok_or(EditError::UnknownPosition);
         self.selection = Selection {
             anchor: at(anchor)?,

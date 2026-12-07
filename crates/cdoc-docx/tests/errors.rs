@@ -94,6 +94,7 @@ fn a_missing_image_fails_the_write_with_its_id() {
         width: Length(100),
         height: Length(100),
         alt: None,
+        crop: None,
     };
     let cdoc_model::Block::Paragraph(p) = &mut doc.sections[0].blocks[0] else {
         unreachable!()

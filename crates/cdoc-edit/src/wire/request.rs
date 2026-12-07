@@ -159,6 +159,21 @@ fn command(w: &mut Writer, c: &Command) {
         Command::DeleteColumn => w.u8(0x16),
         Command::DeleteTable => w.u8(0x17),
         Command::MergeCells => w.u8(0x18),
+        Command::SplitCell => w.u8(0x1A),
+        Command::SetColumnWidths { at, widths } => {
+            w.u8(0x1B);
+            w.position(*at);
+            w.usize(widths.len());
+            for l in widths {
+                w.ivar(i64::from(l.0));
+            }
+        }
+        Command::SetRowHeight { at, row, height } => {
+            w.u8(0x1C);
+            w.position(*at);
+            w.uvar(u64::from(*row));
+            super::tables::row_height(w, *height);
+        }
         Command::InsertImage { content_id, size } => {
             w.u8(if size.is_some() { 0x20 } else { 0x26 });
             w.str(content_id.as_str());
@@ -177,6 +192,24 @@ fn command(w: &mut Writer, c: &Command) {
             w.str(href);
         }
         Command::RemoveLink => w.u8(0x23),
+        Command::SetImageAlt(alt) => {
+            w.u8(0x27);
+            w.str(alt);
+        }
+        Command::SetImageSize { width, height } => {
+            w.u8(0x28);
+            w.ivar(i64::from(width.0));
+            w.ivar(i64::from(height.0));
+        }
+        Command::SetImageCrop(crop) => {
+            w.u8(0x29);
+            super::image::crop(w, crop.as_ref());
+        }
+        Command::MoveImage { from, to } => {
+            w.u8(0x2A);
+            w.position(*from);
+            w.position(*to);
+        }
         Command::InsertComment(c) => {
             w.u8(0x24);
             value!(w, c);

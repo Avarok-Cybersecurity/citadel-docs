@@ -99,7 +99,9 @@ fn headings_links_images_and_labels_reach_the_ir() {
     let links: Vec<_> = layout.pages.iter().flat_map(|p| &p.links).collect();
     assert!(links.iter().any(|l| l.href == "https://avarok.net"));
     let image = layout.pages[0].draws.iter().find_map(|d| match d {
-        Draw::Image { rect, content_id } => Some((rect.width, rect.height, content_id.as_str())),
+        Draw::Image {
+            rect, content_id, ..
+        } => Some((rect.width, rect.height, content_id.as_str())),
         _ => None,
     });
     assert_eq!(image, Some((14_400, 7_200, "img-1")));

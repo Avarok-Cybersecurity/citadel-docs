@@ -170,6 +170,7 @@ impl Writer<'_> {
             .child(
                 Node::new("pic:blipFill")
                     .child(Node::new("a:blip").attr("r:embed", &rid))
+                    .children(img.crop.filter(|c| !c.is_none()).map(src_rect))
                     .child(Node::new("a:stretch").child(Node::new("a:fillRect"))),
             )
             .child(
@@ -201,4 +202,13 @@ impl Writer<'_> {
             );
         Ok(run(None, Node::new("w:drawing").child(inline)))
     }
+}
+
+/// `a:srcRect`: the crop from each edge, in the model's unit (hundred-thousandths).
+fn src_rect(crop: cdoc_model::ImageCrop) -> Node {
+    Node::new("a:srcRect")
+        .num("l", i64::from(crop.left))
+        .num("t", i64::from(crop.top))
+        .num("r", i64::from(crop.right))
+        .num("b", i64::from(crop.bottom))
 }

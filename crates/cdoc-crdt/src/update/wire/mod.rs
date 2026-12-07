@@ -14,9 +14,14 @@ use crate::item::AtomKind;
 use std::borrow::Cow;
 
 pub(crate) const MAGIC: &[u8; 3] = b"CDC";
-/// The format version. 2: deletions are clocked operations, block properties are per field,
-/// comments are per id, and updates and snapshots carry the GC floor.
-pub(crate) const VERSION: u8 = 2;
+/// The format version this build writes. 3: concurrent inserts at one place put the one that
+/// continues its own author's text first (`doc/integrate.rs`), and updates and snapshots carry
+/// the legacy frontier after the GC floor, naming the operations written under version 2's
+/// order. 2: deletions are clocked operations, block properties are per field, comments are
+/// per id, and updates and snapshots carry the GC floor.
+pub(crate) const VERSION: u8 = 3;
+/// The earlier version still read: its operations keep version 2's order (client id alone).
+pub(crate) const VERSION_2: u8 = 2;
 pub(crate) const KIND_UPDATE: u8 = 0;
 /// A snapshot in layout 2 (positions for ids, gap-coded clocks: `snapshot/items.rs`).
 pub(crate) const KIND_SNAPSHOT: u8 = 2;
@@ -43,21 +48,22 @@ pub(crate) fn write_header(w: &mut Writer, kind: u8) {
     w.u8(kind);
 }
 
-pub(crate) fn read_header(r: &mut Reader<'_>, kind: u8) -> Result<(), DecodeError> {
+/// Reads a header of `kind`; returns the format version, [`VERSION`] or [`VERSION_2`].
+pub(crate) fn read_header(r: &mut Reader<'_>, kind: u8) -> Result<u8, DecodeError> {
     if r.raw(MAGIC.len())? != MAGIC {
         return Err(DecodeError::BadMagic);
     }
-    match r.u8()? {
-        VERSION => {}
+    let version = match r.u8()? {
+        v @ (VERSION | VERSION_2) => v,
         found => {
             return Err(DecodeError::Version {
                 found,
                 supported: VERSION,
             })
         }
-    }
+    };
     match r.u8()? {
-        found if found == kind => Ok(()),
+        found if found == kind => Ok(version),
         KIND_SNAPSHOT_LAYOUT_1 if kind == KIND_SNAPSHOT => Err(DecodeError::SnapshotLayout {
             found: 1,
             supported: 2,

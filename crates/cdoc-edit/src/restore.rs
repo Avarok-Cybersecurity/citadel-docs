@@ -182,9 +182,13 @@ pub(crate) fn invert(tx: &mut Tx<'_>, step: &Step, model: &Document) -> Result<(
                 }
             }
         }
-        Step::Block { atom, previous } => {
+        Step::Block {
+            atom,
+            previous,
+            written,
+        } => {
             if let Some(at) = tx.doc.locate(*atom).filter(|a| a.visible) {
-                tx.set_block(at.index, previous)?;
+                tx.revert_block(at.index, previous, written)?;
             }
         }
         Step::Attr { previous, written } => {

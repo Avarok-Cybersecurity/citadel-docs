@@ -5,6 +5,7 @@ use super::units::{comment_id, field_id, positive_length, revision_id, rfc3339, 
 use super::{opt, pick};
 use crate::fields::{FormField, FormFieldKind, PageAnchor, SignatureField};
 use crate::ids::{ContentId, FootnoteId};
+use crate::image_crop::ImageCrop;
 use crate::inline::{
     BreakKind, Field, FieldKind, Inline, InlineContent, InlineImage, Link, Marks, Revision,
     RevisionKind, TextRun,
@@ -120,12 +121,13 @@ pub fn inline_content() -> BoxedStrategy<InlineContent> {
     prop_oneof![
         6 => (short_text(), run_properties())
             .prop_map(|(text, properties)| InlineContent::Text(TextRun { text, properties })),
-        1 => (short_text(), positive_length(), positive_length(), opt(short_text())).prop_map(
-            |(cid, width, height, alt)| InlineContent::Image(InlineImage {
+        1 => (short_text(), positive_length(), positive_length(), opt(short_text()), opt(image_crop())).prop_map(
+            |(cid, width, height, alt, crop)| InlineContent::Image(InlineImage {
                 content_id: ContentId(cid),
                 width,
                 height,
                 alt,
+                crop,
             })
         ),
         1 => pick(&[BreakKind::Line, BreakKind::Page, BreakKind::Column])
@@ -146,5 +148,17 @@ pub fn inline_content() -> BoxedStrategy<InlineContent> {
 pub fn inline() -> BoxedStrategy<Inline> {
     (inline_content(), marks())
         .prop_map(|(content, marks)| Inline { content, marks })
+        .boxed()
+}
+
+/// A crop that leaves something of the picture and crops something (no crop is `None`).
+pub fn image_crop() -> BoxedStrategy<ImageCrop> {
+    (1..50_000u32, 0..50_000u32, 0..50_000u32, 0..50_000u32)
+        .prop_map(|(left, top, right, bottom)| ImageCrop {
+            left,
+            top,
+            right,
+            bottom,
+        })
         .boxed()
 }

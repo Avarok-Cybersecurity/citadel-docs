@@ -123,6 +123,9 @@ fn inlines(doc: &Document, errors: &mut Vec<ValidationError>) {
             InlineContent::Image(img) if !img.width.is_positive() || !img.height.is_positive() => {
                 errors.push(ValidationError::ImageSize);
             }
+            InlineContent::Image(img) if img.crop.is_some_and(|c| !c.is_valid()) => {
+                errors.push(ValidationError::ImageCrop);
+            }
             InlineContent::FormField(field) => {
                 if let FormFieldKind::Dropdown { options, selected } = &field.field {
                     let out_of_range = selected

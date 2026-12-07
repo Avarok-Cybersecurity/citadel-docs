@@ -4,7 +4,7 @@
 //! unit at the paragraph start's index plus the gap (gap 0 is after the paragraph's own atom).
 
 use super::resolve::Resolver;
-use super::{Geometry, Line, PageMap, Stop};
+use super::{images, Geometry, Line, PageMap, Stop};
 use crate::error::EditError;
 use crate::outline::Outline;
 use crate::position::Position;
@@ -44,15 +44,18 @@ fn derive_page(
     let mut map = PageMap::default();
     let page = &ctx.layout.pages[page];
     let all = caret_stops(page).ok_or(EditError::Unplaced)?;
+    let boxes = images::boxes(page);
     for (line, line_stops) in page.lines.iter().zip(&all) {
         let Some(paragraph) = resolver.paragraph(&line.from)? else {
             continue;
         };
-        let derived = Line {
+        let mut derived = Line {
             top: line.top,
             bottom: line.bottom,
+            reach: line.top,
             stops: stops(ctx.doc, paragraph, line_stops)?,
         };
+        images::on_line(&boxes, line_stops, &mut derived, &mut map.images);
         match line.from.region {
             Region::Body { .. } => map.lines.push(derived),
             Region::Header { .. } | Region::Footer { .. } | Region::Footnote(_) => {

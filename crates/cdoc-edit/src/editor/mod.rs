@@ -3,10 +3,13 @@
 
 mod chunked;
 mod clipboard;
+mod context;
 mod finish;
 mod fit;
 mod formatting;
+mod frames;
 mod gc;
+mod image_frames;
 mod images;
 mod layout;
 mod nav;
@@ -31,7 +34,9 @@ use cdoc_model::{Document, RunProperties};
 use std::borrow::Cow;
 
 pub use clipboard::MAX_SELECTION_TEXT_BYTES;
+pub use context::{EditContext, GridCell, ImageContext, TableContext, TableFrame, TableSizes};
 use finish::Parts;
+pub use image_frames::{ImageFrame, Landing};
 pub use images::AddedImage;
 pub use remote::{PeerView, RemoteApplied};
 pub use styles::StyleEntry;
@@ -73,6 +78,8 @@ pub struct Editor<'f> {
     pub(crate) viewport: Option<Vec<usize>>,
     /// The body selection held when the caret last left the body (`Command::ReturnToBody`).
     pub(crate) body: Option<Selection>,
+    /// The copies of repeated field ids the model shows hidden.
+    pub(crate) hidden: cdoc_crdt::HiddenFields,
 }
 
 impl std::fmt::Debug for Editor<'_> {
@@ -126,6 +133,7 @@ impl<'f> Editor<'f> {
             return Err(cdoc_crdt::BridgeError::ReservedClient.into());
         }
         let model = to_model(&doc)?;
+        let hidden = cdoc_crdt::HiddenFields::new(&doc)?;
         let outline = Outline::build(&doc.structure());
         let (first, _) = Stories::new(&doc, &outline)?
             .bounds(Story::Body)
@@ -147,6 +155,7 @@ impl<'f> Editor<'f> {
             relayout_all: true,
             viewport: None,
             body: None,
+            hidden,
         };
         editor.relayout(&Dirty::all())?;
         Ok(editor)

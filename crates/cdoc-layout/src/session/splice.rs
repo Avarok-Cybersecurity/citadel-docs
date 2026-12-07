@@ -3,10 +3,11 @@
 //! starts (page indices shifted, the caught-up page's remaining body appended).
 
 use super::record::{Boundary, PageMeta, SectionRecord};
+use super::renumber::{froms, renumber};
 use super::run::{Caught, Ending};
 use crate::context::Trace;
 use crate::flow::{Cursor, Flow, Sheet};
-use crate::ir::{CaretLine, OutlineEntry, Page, Region, SignaturePlacement, Warning};
+use crate::ir::{OutlineEntry, Page, SignaturePlacement, Warning};
 use cdoc_model::FootnoteId;
 use std::ops::Range;
 
@@ -76,35 +77,13 @@ fn shift(boundary: &mut Boundary, old: &Cursor, new: &Cursor) {
         c.draws = moved(c.draws, old.draws, new.draws);
         c.links = moved(c.links, old.links, new.links);
         c.lines = moved(c.lines, old.lines, new.lines);
+        c.cells = moved(c.cells, old.cells, new.cells);
         c.fields = moved(c.fields, old.fields, new.fields);
     }
     c.page = moved(c.page, old.page, new.page);
     c.outline = moved(c.outline, old.outline, new.outline);
     c.signatures = moved(c.signatures, old.signatures, new.signatures);
     c.warnings = moved(c.warnings, old.warnings, new.warnings);
-}
-
-/// Lines of the previous layout from after the last edit, put in the new block numbering:
-/// a body block of section `section` moves by `delta` (what the edits, all before it, added).
-/// Whether any line moved.
-fn renumber(lines: &mut [CaretLine], section: usize, delta: i64) -> bool {
-    if delta == 0 {
-        return false;
-    }
-    let mut any = false;
-    for line in lines.iter_mut() {
-        let Region::Body { section: s } = line.from.region else {
-            continue;
-        };
-        if let (true, Some(block)) = (
-            usize::try_from(s).is_ok_and(|s| s == section),
-            line.from.path.first_mut(),
-        ) {
-            *block = u32::try_from(i64::from(*block) + delta).unwrap_or(u32::MAX);
-            any = true;
-        }
-    }
-    any
 }
 
 /// Appends `from[range]` to `to`: moved out of `from` when `movable`, copied otherwise.
@@ -175,14 +154,17 @@ pub fn assemble(
                 o.links..meta.body_links,
                 movable,
             );
-            let from = sheet.page.lines.len();
+            let from = (sheet.page.lines.len(), sheet.page.cells.len());
             take(
                 &mut sheet.page.lines,
                 &mut page.lines,
                 o.lines..meta.body_lines,
                 movable,
             );
-            renumber(&mut sheet.page.lines[from..], section, delta);
+            // Cells are the body's only: none were furnished.
+            let cells = o.cells..page.cells.len();
+            take(&mut sheet.page.cells, &mut page.cells, cells, movable);
+            renumber(froms(&mut sheet.page, from.0, from.1), section, delta);
             sheet.fields.extend_from_slice(&meta.fields[o.fields..]);
             // The rest of the sheet is the old layout's, and so is what became of it after the
             // cursor: a sheet left empty when its section ended is taken over, resized and
@@ -216,7 +198,7 @@ pub fn assemble(
             let pages = old.pages.drain(o.page + 1..);
             let metas = old.metas.drain(o.page + 1..);
             for (k, (mut p, m)) in pages.zip(metas).enumerate() {
-                if renumber(&mut p.lines, section, delta) {
+                if renumber(froms(&mut p, 0, 0), section, delta) {
                     renumbered.push(n.page + 1 + k);
                 }
                 tail.push(Slot::Stored(p, m));

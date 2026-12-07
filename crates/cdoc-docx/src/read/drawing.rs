@@ -5,7 +5,7 @@ use crate::error::DocxError;
 use crate::xml::El;
 use cdoc_model::image_probe::{carried_mime, held_opaque, OPAQUE_FILE};
 use cdoc_model::ImageBytes;
-use cdoc_model::{InlineImage, Length};
+use cdoc_model::{ImageCrop, InlineImage, Length};
 
 /// EMU per hundredth of a point.
 const EMU_PER_PT100: i64 = 127;
@@ -80,12 +80,53 @@ impl Reader<'_> {
             .find("wp:docPr")
             .and_then(|n| n.get("descr"))
             .map(str::to_owned);
+        let crop = self.crop(holder);
         Ok(Some(InlineImage {
             content_id: id,
             width,
             height,
             alt,
+            crop,
         }))
+    }
+
+    /// The picture's `a:srcRect`, if it crops; padding (a negative edge) and a crop that
+    /// leaves nothing are reported and dropped.
+    fn crop(&mut self, holder: El<'_>) -> Option<ImageCrop> {
+        let rect = dig(
+            holder,
+            &[
+                "a:graphic",
+                "a:graphicData",
+                "pic:pic",
+                "pic:blipFill",
+                "a:srcRect",
+            ],
+        )?;
+        let edge = |key: &str| rect.get(key).map_or(Some(0), |v| v.parse::<i64>().ok());
+        let edges = [edge("l"), edge("t"), edge("r"), edge("b")];
+        let [Some(l), Some(t), Some(r), Some(b)] = edges else {
+            self.log.lose("a picture crop that cannot be read");
+            return None;
+        };
+        let unit = |v: i64| u32::try_from(v).ok();
+        let (Some(left), Some(top), Some(right), Some(bottom)) =
+            (unit(l), unit(t), unit(r), unit(b))
+        else {
+            self.log.lose("picture padding (a negative crop)");
+            return None;
+        };
+        let crop = ImageCrop {
+            left,
+            top,
+            right,
+            bottom,
+        };
+        if !crop.is_valid() {
+            self.log.lose("a picture cropped to nothing");
+            return None;
+        }
+        (!crop.is_none()).then_some(crop)
     }
 
     fn picture_part(

@@ -94,6 +94,7 @@ impl Reader<'_> {
                 width,
                 height,
                 alt,
+                crop: None,
             }),
             out,
         );

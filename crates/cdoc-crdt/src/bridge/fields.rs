@@ -23,7 +23,9 @@ const fn shape(kind: AtomKind) -> &'static [Part] {
     match kind {
         AtomKind::Paragraph | AtomKind::Section => &[Part::Struct],
         AtomKind::Footnote => &[Part::Leaf],
-        AtomKind::Table | AtomKind::Cell => &[Part::Struct, Part::Leaf],
+        // A table's second part is its columns by key (`columns/mod.rs`).
+        AtomKind::Table => &[Part::Struct, Part::Struct],
+        AtomKind::Cell => &[Part::Struct, Part::Leaf],
         AtomKind::Row | AtomKind::HeaderFooter => &[Part::Leaf, Part::Leaf],
         AtomKind::Inline | AtomKind::End => &[],
     }

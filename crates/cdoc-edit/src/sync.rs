@@ -7,7 +7,7 @@
 
 use crate::error::EditError;
 use crate::outline::{Outline, Owner};
-use cdoc_crdt::{fold_blocks, slice, to_model, Doc, Id};
+use cdoc_crdt::{fold_blocks, slice, to_model, Doc, HiddenFields, Id};
 use cdoc_layout::{BlockEdit, Dirty};
 use cdoc_model::{Block, Document};
 use std::collections::BTreeSet;
@@ -119,7 +119,9 @@ fn units_of(doc: &Doc, outline: &Outline, all: &[usize], range: Range<usize>) ->
     start..end
 }
 
-/// Brings `model` up to date and says what the layout must redo.
+/// Brings `model` up to date and says what the layout must redo. `hidden` tracks the copies of
+/// repeated field ids the model shows hidden (`cdoc_crdt::HiddenFields`); a copy hidden or
+/// shown again by this edit dirties its block too, wherever it is.
 pub(crate) fn sync(
     doc: &Doc,
     model: &mut Document,
@@ -127,12 +129,23 @@ pub(crate) fn sync(
     new: &Outline,
     touched: &[Range<usize>],
     attrs: &[String],
+    hidden: &mut HiddenFields,
 ) -> Result<Dirty, EditError> {
+    let flipped: Vec<(Id, Id)> = hidden
+        .refresh(doc)?
+        .into_iter()
+        .map(|id| (id, id))
+        .collect();
+    let touched: Vec<Range<usize>> = touched
+        .iter()
+        .cloned()
+        .chain(ordinals(doc, &flipped))
+        .collect();
     if !old.regular || !new.regular || old.sections.len() != new.sections.len() {
         *model = to_model(doc)?;
         return Ok(Dirty::all());
     }
-    let mut t = classify(new, touched);
+    let mut t = classify(new, &touched);
     // A deleted unit dirties the block before it, which says nothing of the container it was
     // in: compare the structure outside the bodies directly.
     let outside = |o: &Outline, f: fn(Owner) -> bool| -> Vec<Id> {

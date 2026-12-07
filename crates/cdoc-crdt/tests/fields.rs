@@ -3,7 +3,9 @@
 
 mod common;
 
-use cdoc_crdt::{from_model, to_model, Atom, ClientId, Doc, DocAttr, EditError};
+use cdoc_crdt::{
+    columns, from_model, to_model, Atom, ClientId, Column, ColumnKey, Doc, DocAttr, EditError,
+};
 use cdoc_model::{
     Alignment, Block, Comment, CommentId, Document, Length, ParagraphProperties, TableProperties,
     TableWidth,
@@ -71,9 +73,9 @@ fn setting_unchanged_properties_writes_nothing() {
 }
 
 #[test]
-fn table_widths_here_and_alignment_there_both_survive() {
+fn a_column_added_here_and_alignment_there_both_survive() {
     let mut base = Doc::new(ClientId(100));
-    let table = |widths: Vec<Length>, alignment| Atom::Table {
+    let table = |columns: Vec<Column>, alignment| Atom::Table {
         properties: TableProperties {
             style: None,
             width: TableWidth::Auto,
@@ -81,18 +83,22 @@ fn table_widths_here_and_alignment_there_both_survive() {
             borders: None,
             cell_padding: None,
         },
-        column_widths: widths,
+        columns,
     };
-    base.insert_atom(0, &table(vec![Length(100)], None))
-        .unwrap();
+    let one = columns(&[Length(100)]);
+    base.insert_atom(0, &table(one.clone(), None)).unwrap();
     let (mut a, mut b) = (replica(&base, 1), replica(&base, 2));
-    a.set_block(0, &table(vec![Length(100), Length(200)], None))
-        .unwrap();
-    b.set_block(0, &table(vec![Length(100)], Some(Alignment::Right)))
-        .unwrap();
+    let key = ColumnKey::between(Some(&one[0].key), None, a.next_id());
+    let mut two = one.clone();
+    two.push(Column {
+        key,
+        width: Length(200),
+    });
+    a.set_block(0, &table(two.clone(), None)).unwrap();
+    b.set_block(0, &table(one, Some(Alignment::Right))).unwrap();
     exchange(&mut a, &mut b);
     // Read back through a model-free probe: a third write of the merged value changes nothing.
-    let merged = table(vec![Length(100), Length(200)], Some(Alignment::Right));
+    let merged = table(two, Some(Alignment::Right));
     let sv = a.state_vector();
     a.set_block(0, &merged).unwrap();
     assert_eq!(a.state_vector(), sv, "the merge holds both fields");

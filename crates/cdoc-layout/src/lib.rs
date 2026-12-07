@@ -54,9 +54,9 @@ pub use cdoc_para::Params;
 pub use context::{BreakerChoice, LayoutOptions, RevisionView};
 pub use fonts::{FaceSource, FontError, FontLibrary, FontPort, Fonts};
 pub use ir::{
-    CaretLine, CaretStop, Draw, FaceId, FaceKey, GlyphRun, Layout, LinkArea, OutlineEntry, Page,
-    PlacedGlyph, Provenance, Pt100, Rect, Region, Segment, SignaturePlacement, SpanKind, UnitSpan,
-    Units, Warning,
+    CaretLine, CaretStop, CellArea, Draw, FaceId, FaceKey, GlyphRun, Layout, LinkArea,
+    OutlineEntry, Page, PlacedGlyph, Provenance, Pt100, Rect, Region, Segment, SignaturePlacement,
+    SpanKind, UnitSpan, Units, Warning,
 };
 pub use labels::list_labels;
 pub use session::{BlockEdit, Dirty, LayoutSession, Relayout};

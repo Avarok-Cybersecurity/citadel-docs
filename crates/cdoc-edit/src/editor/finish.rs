@@ -29,6 +29,7 @@ impl Editor<'_> {
             new.as_ref().unwrap_or(&self.outline),
             &ranges,
             &attrs,
+            &mut self.hidden,
         )?;
         if let Some(new) = new {
             self.outline = new;

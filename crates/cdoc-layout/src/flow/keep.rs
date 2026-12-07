@@ -93,14 +93,16 @@ fn place_block(
             forced = split_point(&block, flow.room());
         }
     }
-    // A repeated header row is a copy: its lines are the original's, which keep the caret.
+    // A repeated header row is a copy: its lines and cells are the original's, which keep the
+    // caret and the table's frame.
     let head: Vec<_> = block
         .strips
         .iter()
         .take(block.repeat_head)
         .map(|strip| {
             let mut copy = strip.clone();
-            copy.marks.retain(|m| !matches!(m, Mark::Line(_)));
+            copy.marks
+                .retain(|m| !matches!(m, Mark::Line(_) | Mark::Cell { .. }));
             for draw in &mut copy.draws {
                 if let Draw::Text(run) = draw {
                     run.units = Units::None;

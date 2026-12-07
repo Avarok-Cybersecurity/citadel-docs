@@ -126,7 +126,7 @@ fn apply(d: &mut Doc, at: u16, edit: &Edit) {
                         borders: None,
                         cell_padding: None,
                     },
-                    column_widths: vec![Length(1000)],
+                    columns: cdoc_crdt::columns(&[Length(1000)]),
                 },
                 Atom::Row {
                     height: None,
