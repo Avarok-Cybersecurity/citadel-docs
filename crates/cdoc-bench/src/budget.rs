@@ -75,6 +75,8 @@ impl Budget {
 pub struct Budgets {
     /// The reference workload's baseline, the slow-runner factor and the noise floor.
     pub runner: Runner,
+    /// How much worse than main, on the same runner, a change may make a timed metric.
+    pub regression: crate::compare::Regression,
     /// Budgets by metric.
     pub budget: BTreeMap<String, Budget>,
 }

@@ -28,6 +28,10 @@ pub struct TimeSummary {
     pub median_ns: u64,
     /// The 95th percentile, nearest rank.
     pub p95_ns: u64,
+    /// The 75th percentile, nearest rank: the head-against-base comparison's second statistic.
+    /// `None` in results written before it existed (the committed competitor results).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p75_ns: Option<u64>,
     /// The fastest sample.
     pub min_ns: u64,
     /// How many samples.
@@ -55,10 +59,11 @@ pub fn summarize(samples: &[u64]) -> Result<TimeSummary, StatsError> {
     let mut sorted = samples.to_vec();
     sorted.sort_unstable();
     let n = sorted.len();
-    let rank = (95 * n).div_ceil(100);
+    let rank = |p: usize| sorted[(p * n).div_ceil(100).max(1) - 1];
     Ok(TimeSummary {
         median_ns: sorted[(n - 1) / 2],
-        p95_ns: sorted[rank.max(1) - 1],
+        p95_ns: rank(95),
+        p75_ns: Some(rank(75)),
         min_ns: sorted[0],
         iterations: u32::try_from(n).unwrap_or(u32::MAX),
         calibration_ns: None,

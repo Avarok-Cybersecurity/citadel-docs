@@ -25,12 +25,24 @@
 # of runner noise (it changes nothing for limits above floor_ns / tolerance = 500 ns at 20 %).
 # `calibration_ns`: the calibration workload's median on the runner the limits were measured on;
 # every timed median is judged as `median * calibration_ns / its own calibration median`
-# (crate::runner, "Calibration"). PROVISIONAL: re-based from CI runs before this merges.
+# (crate::runner, "Calibration"). Calibration narrows the spread across runner CPU models (5 models,
+# 56 metrics: raw max/min median 1.74 x, worst 2.46 x; calibrated 1.26 x, worst 1.77 x) but cannot
+# close it, so these absolute limits are a creep ceiling and the regression gate is [regression].
+# 700 000 is 0.76 x the value (919 496) at which the slowest of the five models (Xeon 8370C) met
+# its limits, so every model measured sits inside them with that margin (PR #55's experiment).
 [runner]
 reference_ns = 1765822
 slow_factor_bp = 12500
 floor_ns = 100
-calibration_ns = 400000
+calibration_ns = 700000
+
+# The regression gate: main's harness and this change's, built from the same workflow, run twice
+# each, interleaved, on the same runner (cdoc-bench compare). A timed metric fails when the head's
+# best median AND best p75 are both worse than the base's by more than tolerance_bp, with at least
+# floor_ns of slack. Each run's A/A spread (the same code against itself) is in the job summary.
+[regression]
+tolerance_bp = 1500
+floor_ns = 100
 
 # The largest median of two runner runs (Xeon 8370C, EPYC 9V74).
 [budget."crdt_diff/after_1_keystroke_in_1MB_doc"]

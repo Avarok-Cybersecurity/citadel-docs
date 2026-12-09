@@ -16,6 +16,10 @@ slow_factor_bp = 12500
 floor_ns = 0
 calibration_ns = 1000
 
+[regression]
+tolerance_bp = 1500
+floor_ns = 100
+
 [budget."crdt/10p"]
 stat = "median_ns"
 limit = 100
@@ -28,6 +32,7 @@ fn report(median_ns: u64, p95_ns: u64, calibration_ns: Option<u64>) -> Report {
     let t = TimeSummary {
         median_ns,
         p95_ns,
+        p75_ns: None,
         min_ns: median_ns,
         iterations: 9,
         calibration_ns,

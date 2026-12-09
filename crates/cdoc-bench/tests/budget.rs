@@ -10,6 +10,7 @@ fn time(median_ns: u64, p95_ns: u64) -> TimeSummary {
     TimeSummary {
         median_ns,
         p95_ns,
+        p75_ns: None,
         min_ns: median_ns / 2,
         iterations: 10,
         calibration_ns: Some(1000),
@@ -36,6 +37,10 @@ reference_ns = 1000
 slow_factor_bp = 12500
 floor_ns = 0
 calibration_ns = 1000
+
+[regression]
+tolerance_bp = 1500
+floor_ns = 100
 
 [budget."docx_open/1p"]
 stat = "p95_ns"

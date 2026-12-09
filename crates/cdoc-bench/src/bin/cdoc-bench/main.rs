@@ -18,6 +18,7 @@
 //! `report` exits 1 when the gate is red, after writing both files.
 
 mod args;
+mod compare_cmd;
 mod io;
 
 use args::Args;
@@ -191,7 +192,7 @@ fn report_cmd(a: &Args) -> Result<bool, String> {
 fn main() -> ExitCode {
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let Some((command, rest)) = raw.split_first() else {
-        eprintln!("usage: cdoc-bench corpus|run|competitors|plan|summarize|browser-plan|report --flag value ..");
+        eprintln!("usage: cdoc-bench corpus|run|competitors|plan|summarize|browser-plan|report|compare --flag value ..");
         return ExitCode::from(2);
     };
     let outcome = Args::parse(rest).and_then(|a| match command.as_str() {
@@ -201,6 +202,7 @@ fn main() -> ExitCode {
         "plan" => plan_cmd(&a).map(|()| true),
         "summarize" => summarize_cmd(&a).map(|()| true),
         "browser-plan" => browser_plan_cmd(&a).map(|()| true),
+        "compare" => compare_cmd::compare_cmd(&a),
         "report" => report_cmd(&a),
         other => Err(format!("unknown command {other:?}")),
     });
