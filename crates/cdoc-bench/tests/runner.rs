@@ -13,6 +13,7 @@ const BUDGETS: &str = r#"
 reference_ns = 1000
 slow_factor_bp = 12500
 floor_ns = 100
+calibration_ns = 1000
 
 [budget."tiny/1p"]
 stat = "median_ns"
@@ -36,6 +37,7 @@ fn time(median_ns: u64) -> Measurement {
         p95_ns: median_ns,
         min_ns: median_ns,
         iterations: 9,
+        calibration_ns: Some(1000),
     })
 }
 
@@ -125,6 +127,7 @@ fn a_slow_runner_still_gates_competitors_and_missing_budgets() {
             p95_ns: 9_000,
             min_ns: 9_000,
             iterations: 1,
+            calibration_ns: None,
         }),
     );
     r.add_competitors(&[CompetitorRun {

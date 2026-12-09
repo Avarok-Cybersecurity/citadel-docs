@@ -23,10 +23,14 @@
 # reported, not gated (competitor comparisons and owner ceilings still gate). `floor_ns`: the least
 # slack of a timed budget, so a few-hundred-nanosecond median cannot fail on tens of nanoseconds
 # of runner noise (it changes nothing for limits above floor_ns / tolerance = 500 ns at 20 %).
+# `calibration_ns`: the calibration workload's median on the runner the limits were measured on;
+# every timed median is judged as `median * calibration_ns / its own calibration median`
+# (crate::runner, "Calibration"). PROVISIONAL: re-based from CI runs before this merges.
 [runner]
 reference_ns = 1765822
 slow_factor_bp = 12500
 floor_ns = 100
+calibration_ns = 400000
 
 # The largest median of two runner runs (Xeon 8370C, EPYC 9V74).
 [budget."crdt_diff/after_1_keystroke_in_1MB_doc"]

@@ -10,6 +10,13 @@
 warmup = 20
 iterations = 200
 
+# The calibration workload (crate::runner), timed just before and just after each metric of ours.
+# Its median brackets the metric's own timing window, so 15 samples on each side are enough.
+
+[plan.runner_calibration]
+warmup = 3
+iterations = 15
+
 # Ours.
 
 [plan."docx_open/1p"]

@@ -16,6 +16,7 @@ fn sample_report() -> Report {
         p95_ns: 9,
         min_ns: 1,
         iterations: 3,
+        calibration_ns: Some(7),
     };
     let mut metrics = BTreeMap::new();
     metrics.insert("layout_full/1p".to_owned(), Measurement::Time(t));
@@ -82,7 +83,8 @@ fn raw_samples_are_summarised_like_ours() {
             median_ns: 2,
             min_ns: 1,
             p95_ns: 3,
-            iterations: 3
+            iterations: 3,
+            calibration_ns: None,
         })
     ));
     assert!(matches!(

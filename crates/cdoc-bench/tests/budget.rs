@@ -12,6 +12,7 @@ fn time(median_ns: u64, p95_ns: u64) -> TimeSummary {
         p95_ns,
         min_ns: median_ns / 2,
         iterations: 10,
+        calibration_ns: Some(1000),
     }
 }
 
@@ -34,6 +35,7 @@ const BUDGETS: &str = r#"
 reference_ns = 1000
 slow_factor_bp = 12500
 floor_ns = 0
+calibration_ns = 1000
 
 [budget."docx_open/1p"]
 stat = "p95_ns"

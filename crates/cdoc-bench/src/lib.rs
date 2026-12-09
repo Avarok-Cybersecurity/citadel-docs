@@ -13,6 +13,7 @@ pub mod cellset;
 pub mod corpus;
 pub mod docs_rows;
 pub mod docs_table;
+pub mod finding;
 pub mod metrics;
 pub mod plan;
 pub mod prng;
