@@ -105,6 +105,9 @@ async function scroll(o: Opened, adapter: Adapter, it: Iterations): Promise<numb
 /** Step 4: the product's own PDF export, from the settled command to `download.path()`. */
 async function exports(ctx: BrowserContext, o: Opened, adapter: Adapter, it: Iterations) {
   return repeat(it, async () => {
+    // Settled before openExport reads the menu, not only after: the last iteration's menu can be
+    // mid-close, read as open, and be gone by the click (the 30 s timeout in PR #55's run).
+    await animationsSettled(o.page.mainFrame(), STEP_TIMEOUT_MS);
     await adapter.openExport(o.page, o.frame);
     // The clock starts at a settled control, not a merely visible one (README, step 4).
     await animationsSettled(o.page.mainFrame(), STEP_TIMEOUT_MS);
