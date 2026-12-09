@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leg: [aa1, aa2, aa3, aa4, slow]
+        leg: [aa1, aa2, aa3, aa4, aa5, aa6, aa7, aa8, slow]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/free-disk
@@ -56,7 +56,7 @@ jobs:
           set -euo pipefail
           cargo build --release -p cdoc-bench --features competitors
           target/release/cdoc-bench corpus --out "$RUNNER_TEMP/corpus" --pages "$PAGES"
-          for leg in head-1 base-1 head-2 base-2; do
+          for leg in head-1 base-1 head-2 base-2 head-3 base-3; do
             bin=target/release/cdoc-bench
             case $leg in base-*) bin=$RUNNER_TEMP/base-bench ;; esac
             "$bin" run --corpus "$RUNNER_TEMP/corpus" --pages "$PAGES" --plan bench/plan.toml \
@@ -64,8 +64,8 @@ jobs:
               --commit "$leg" --out "$RUNNER_TEMP/out/$leg.json"
           done
           target/release/cdoc-bench compare --budgets bench/budgets.toml \
-            --base "$RUNNER_TEMP/out/base-1.json" --base "$RUNNER_TEMP/out/base-2.json" \
-            --head "$RUNNER_TEMP/out/head-1.json" --head "$RUNNER_TEMP/out/head-2.json" \
+            --base "$RUNNER_TEMP/out/base-1.json" --base "$RUNNER_TEMP/out/base-2.json" --base "$RUNNER_TEMP/out/base-3.json" \
+            --head "$RUNNER_TEMP/out/head-1.json" --head "$RUNNER_TEMP/out/head-2.json" --head "$RUNNER_TEMP/out/head-3.json" \
             --markdown "$RUNNER_TEMP/out/compare.md" && echo GREEN || echo "RED (exit $?)"
           cat "$RUNNER_TEMP/out/compare.md" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

@@ -31,8 +31,8 @@ jobs:
     name: harness, competitors, budgets
     runs-on: ubuntu-24.04
     # Runs took up to 17 min with one wasm build; the artefacts add four release wasm builds, and
-    # the head-against-main comparison a second harness build and three more runs.
-    timeout-minutes: 45
+    # the head-against-main comparison a second harness build and five more runs (~75 s each).
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,13 +92,15 @@ jobs:
           fi
           (cd "$RUNNER_TEMP/base" && cargo build --release -p cdoc-bench --features competitors)
           cp "$CARGO_TARGET_DIR/release/cdoc-bench" "$RUNNER_TEMP/base-bench"
-      - name: main and this change, interleaved on this runner (ours above is head run 1)
+      - name: main and this change, three processes each, interleaved on this runner (ours above is head run 1)
         run: |
           set -euo pipefail
           [ -f "$RUNNER_TEMP/no-base" ] && exit 0
           wasm=$(awk '!/^#/ && NF { printf "--wasm %s=%s/wasm/cdoc_wasm_%s_bg.wasm ", $1, ENV, $1 }' \
             ENV="$RUNNER_TEMP" crates/cdoc-wasm/artefacts.txt)
-          for leg in base-1 head-2 base-2; do
+          # Three a side: a whole process can land in a slow mode (PR #55: two head processes of
+          # md_open/500p at 1.35 x, the same code, calibration flat); best of three rejects it.
+          for leg in base-1 head-2 base-2 head-3 base-3; do
             bin=target/release/cdoc-bench
             case $leg in base-*) bin=$RUNNER_TEMP/base-bench ;; esac
             # shellcheck disable=SC2086 # $wasm is a list of flags
@@ -134,8 +136,8 @@ jobs:
           fi
           status=0
           target/release/cdoc-bench compare --budgets bench/budgets.toml \
-            --base "$RUNNER_TEMP/base-1.json" --base "$RUNNER_TEMP/base-2.json" \
-            --head "$RUNNER_TEMP/ours.json" --head "$RUNNER_TEMP/head-2.json" \
+            --base "$RUNNER_TEMP/base-1.json" --base "$RUNNER_TEMP/base-2.json" --base "$RUNNER_TEMP/base-3.json" \
+            --head "$RUNNER_TEMP/ours.json" --head "$RUNNER_TEMP/head-2.json" --head "$RUNNER_TEMP/head-3.json" \
             --markdown compare.md || status=$?
           cat compare.md >> "$GITHUB_STEP_SUMMARY"
           if [ -f bench-results.md ]; then printf '\n' >> bench-results.md; cat compare.md >> bench-results.md; fi

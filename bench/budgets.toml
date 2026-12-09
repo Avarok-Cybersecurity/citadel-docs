@@ -36,8 +36,8 @@ slow_factor_bp = 12500
 floor_ns = 100
 calibration_ns = 700000
 
-# The regression gate: main's harness and this change's, built from the same workflow, run twice
-# each, interleaved, on the same runner (cdoc-bench compare). A timed metric fails when the head's
+# The regression gate: main's harness and this change's, built from the same workflow, run three
+# times each, interleaved, on the same runner (cdoc-bench compare). A timed metric fails when the head's
 # best median AND best p75 are both worse than the base's by more than tolerance_bp, with at least
 # floor_ns of slack. Each run's A/A spread (the same code against itself) is in the job summary.
 [regression]

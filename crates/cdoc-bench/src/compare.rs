@@ -3,7 +3,8 @@
 //! family), so a change is judged against main's harness measured on the same machine, the two
 //! runs interleaved. A metric regresses only when the head is worse than the base beyond the
 //! tolerance on BOTH its median and its p75, so one noisy sample cannot fail it. Each side keeps
-//! its best (lowest) median and p75 over its runs: noise on a shared runner only ever slows.
+//! its best (lowest) median and p75 over its runs: noise on a shared runner only ever slows, and a
+//! whole process can land in a slow mode, so the workflow runs three processes a side.
 //!
 //! The A/A spread (base against base, head against head) is how far the same code disagrees with
 //! itself on this runner; it is reported with every comparison so the tolerance can be watched.
