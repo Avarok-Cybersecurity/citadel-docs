@@ -1,0 +1,55 @@
+name: bench calibration experiment (temporary, removed before merge)
+
+# Measures, on several hosted runners at once, how far raw and calibrated medians spread, and
+# whether an injected 2x slowdown of crdt_snapshot_encode still stands out once calibrated.
+# Data only: nothing here gates. This file is deleted in the next commit of the same PR.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/bench-calibration-experiment.yml
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  PAGES: 1,10,100,500
+
+jobs:
+  sample:
+    name: calibration sample ${{ matrix.leg }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [a, b, c, d, e, slow]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/free-disk
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.0
+      - uses: Swatinem/rust-cache@v2
+      - name: inject a 2x slowdown into crdt_snapshot_encode (slow leg only)
+        if: matrix.leg == 'slow'
+        run: |
+          set -euo pipefail
+          f=crates/cdoc-bench/src/metrics/crdt.rs
+          test "$(grep -c '^        black_box(doc.encode_snapshot());$' "$f")" = 1
+          sed -i 's/^        black_box(doc.encode_snapshot());$/        black_box(doc.encode_snapshot());\n        black_box(doc.encode_snapshot());/' "$f"
+          grep -c 'black_box(doc.encode_snapshot());' "$f" | grep -qx 2
+      - name: build and run ours
+        run: |
+          set -euo pipefail
+          cargo build --release -p cdoc-bench
+          target/release/cdoc-bench corpus --out "$RUNNER_TEMP/corpus" --pages "$PAGES"
+          target/release/cdoc-bench run --corpus "$RUNNER_TEMP/corpus" --pages "$PAGES" \
+            --plan bench/plan.toml --wasm dummy=target/release/cdoc-bench \
+            --machine "$(scripts/runner-machine.sh)" --commit "$GITHUB_SHA" \
+            --out "$RUNNER_TEMP/ours-${{ matrix.leg }}.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ours-${{ matrix.leg }}
+          path: ${{ runner.temp }}/ours-${{ matrix.leg }}.json
