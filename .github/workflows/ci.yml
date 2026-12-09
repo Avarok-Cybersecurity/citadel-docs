@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The merge queue tests each PR merged onto main before main moves; the required checks
+  # (the two jobs below) must report on that commit or the queue waits for them forever.
+  merge_group:
   # A branch's artefacts on request (gh workflow run ci.yml --ref <branch>): the UI vendors the
   # engine from this workflow's cdoc-wasm artifact, and may need a commit before it is merged.
   workflow_dispatch:
