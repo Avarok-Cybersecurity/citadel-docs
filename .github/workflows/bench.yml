@@ -5,10 +5,27 @@ name: bench
 # fails when a metric is over its budget in bench/budgets.toml, has no budget, or is slower than a
 # measured competitor. Never on a self-hosted or shared machine: timings there are not comparable.
 
+# Not for a change that cannot move a measurement: prose, licences, and the workflows of other
+# jobs. Nothing bench builds or runs reads these paths (no include_str!/include_bytes! of them, no
+# script of its own names them), and a run on them could only report runner noise.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE-*"
+      - "NOTICE"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/competitors.yml"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE-*"
+      - "NOTICE"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/competitors.yml"
 
 concurrency:
   group: bench-${{ github.head_ref || github.run_id }}
