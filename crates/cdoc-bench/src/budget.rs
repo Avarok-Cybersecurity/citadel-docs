@@ -2,12 +2,11 @@
 //! budget needs a metric, nothing may exceed its budget (plus tolerance) or its owner ceiling,
 //! and nothing of ours may be slower than a measured competitor on the same metric.
 
+pub use crate::finding::Finding;
 use crate::runner::Runner;
 use crate::schema::{CompetitorResult, Measurement, Report};
-use crate::stats::basis_points;
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::fmt;
 
 /// Which number of a metric a budget limits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -76,6 +75,8 @@ impl Budget {
 pub struct Budgets {
     /// The reference workload's baseline, the slow-runner factor and the noise floor.
     pub runner: Runner,
+    /// How much worse than main, on the same runner, a change may make a timed metric.
+    pub regression: crate::compare::Regression,
     /// Budgets by metric.
     pub budget: BTreeMap<String, Budget>,
 }
@@ -85,85 +86,15 @@ pub fn parse(text: &str) -> Result<Budgets, toml::de::Error> {
     toml::from_str(text)
 }
 
-/// One reason the gate is red.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Finding {
-    /// A metric without a budget.
-    NoBudget(String),
-    /// A budget for a metric the report does not have.
-    UnknownMetric(String),
-    /// A budget on a stat the metric does not have (bytes on a timing, or the reverse).
-    WrongStat(String),
-    /// Over budget.
-    OverBudget {
-        /// The metric.
-        metric: String,
-        /// What it measured.
-        value: u64,
-        /// What it may be.
-        allowed: u64,
-    },
-    /// Over an owner's ceiling.
-    OverCeiling {
-        /// The metric.
-        metric: String,
-        /// The stat limited.
-        stat: Stat,
-        /// What it measured.
-        value: u64,
-        /// The ceiling.
-        ceiling: u64,
-    },
-    /// Slower than a measured competitor (medians).
-    SlowerThan {
-        /// The metric.
-        metric: String,
-        /// The competitor.
-        tool: String,
-        /// Our median.
-        ours_ns: u64,
-        /// Theirs.
-        theirs_ns: u64,
-    },
-    /// A browser product ahead of ours on a Docs row (`crate::docs_rows`).
-    Behind(crate::docs_rows::Behind),
-}
-
-impl fmt::Display for Finding {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoBudget(m) => write!(f, "no budget for {m}"),
-            Self::UnknownMetric(m) => write!(f, "budget for unknown metric {m}"),
-            Self::WrongStat(m) => write!(f, "budget for {m} limits a stat it does not have"),
-            Self::OverBudget {
-                metric,
-                value,
-                allowed,
-            } => write!(f, "{metric} over budget: {value} > {allowed} allowed"),
-            Self::OverCeiling {
-                metric,
-                stat,
-                value,
-                ceiling,
-            } => write!(
-                f,
-                "{metric} over the owner's ceiling: {} {value} > {ceiling}",
-                stat.label()
-            ),
-            Self::SlowerThan {
-                metric,
-                tool,
-                ours_ns,
-                theirs_ns,
-            } => {
-                let bp = basis_points(*ours_ns, *theirs_ns).unwrap_or(u64::MAX);
-                write!(
-                    f,
-                    "{metric} slower than {tool}: ours {ours_ns} ns median vs {theirs_ns} ns ({bp} bp)"
-                )
-            }
-            Self::Behind(behind) => write!(f, "{behind}"),
-        }
+/// What a budget judges: a timed median scaled by its calibration ([`Runner::calibrated`]),
+/// anything else as measured. `Err` for a median of ours that carries no calibration.
+fn budget_stat(m: &Measurement, stat: Stat, runner: &Runner) -> Result<Option<u64>, ()> {
+    match (m, stat) {
+        (Measurement::Time(t), Stat::MedianNs) => t
+            .calibration_ns
+            .map(|c| Some(runner.calibrated(t.median_ns, c)))
+            .ok_or(()),
+        _ => Ok(stat_of(m, stat)),
     }
 }
 
@@ -180,18 +111,19 @@ fn check_one(
     metric: &str,
     measured: &Measurement,
     budget: &Budget,
-    floor_ns: u64,
+    runner: &Runner,
     findings: &mut Vec<Finding>,
 ) {
-    let allowed = budget.allowed(floor_ns);
-    match stat_of(measured, budget.stat) {
-        None => findings.push(Finding::WrongStat(metric.to_owned())),
-        Some(value) if value > allowed => findings.push(Finding::OverBudget {
+    let allowed = budget.allowed(runner.floor_ns);
+    match budget_stat(measured, budget.stat, runner) {
+        Err(()) => findings.push(Finding::Uncalibrated(metric.to_owned())),
+        Ok(None) => findings.push(Finding::WrongStat(metric.to_owned())),
+        Ok(Some(value)) if value > allowed => findings.push(Finding::OverBudget {
             metric: metric.to_owned(),
             value,
             allowed,
         }),
-        Some(_) => {}
+        Ok(Some(_)) => {}
     }
     let Some(ceiling) = budget.ceiling else {
         return;
@@ -211,12 +143,11 @@ fn check_one(
 /// Every reason the report fails the budgets; empty when the gate is green.
 #[must_use]
 pub fn check(report: &Report, budgets: &Budgets) -> Vec<Finding> {
-    let floor_ns = budgets.runner.floor_ns;
     let mut findings = Vec::new();
     for (metric, measured) in &report.metrics {
         match budgets.budget.get(metric) {
             None => findings.push(Finding::NoBudget(metric.clone())),
-            Some(budget) => check_one(metric, measured, budget, floor_ns, &mut findings),
+            Some(budget) => check_one(metric, measured, budget, &budgets.runner, &mut findings),
         }
         let Some(ours_ns) = measured.median_ns() else {
             continue;

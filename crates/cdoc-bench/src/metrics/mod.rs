@@ -19,6 +19,7 @@ pub mod competitors;
 pub use docs::MD_OPTIONS;
 
 use crate::plan::{Plan, PlanError};
+use crate::runner::{calibration_median, CALIBRATION};
 use crate::schema::Measurement;
 use crate::stats::{sample, Clock, StatsError, TimeSummary};
 use cdoc_model::Document;
@@ -190,13 +191,18 @@ pub struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
-    /// Times `step` under the plan entry `key`.
+    /// Times `step` under the plan entry `key`, bracketed by the calibration workload.
     pub fn time(
         &self,
         key: &str,
         step: impl FnMut() -> Result<(), BenchError>,
     ) -> Result<TimeSummary, BenchError> {
-        sample(self.clock, self.plan.get(key)?, step)
+        let around = self.plan.get(CALIBRATION)?;
+        let before = calibration_median(self.clock, around)?;
+        let mut t = sample(self.clock, self.plan.get(key)?, step)?;
+        let after = calibration_median(self.clock, around)?;
+        t.calibration_ns = Some(before.midpoint(after));
+        Ok(t)
     }
 }
 

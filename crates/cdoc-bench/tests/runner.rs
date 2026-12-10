@@ -13,6 +13,11 @@ const BUDGETS: &str = r#"
 reference_ns = 1000
 slow_factor_bp = 12500
 floor_ns = 100
+calibration_ns = 1000
+
+[regression]
+tolerance_bp = 1500
+floor_ns = 100
 
 [budget."tiny/1p"]
 stat = "median_ns"
@@ -34,8 +39,10 @@ fn time(median_ns: u64) -> Measurement {
     Measurement::Time(TimeSummary {
         median_ns,
         p95_ns: median_ns,
+        p75_ns: None,
         min_ns: median_ns,
         iterations: 9,
+        calibration_ns: Some(1000),
     })
 }
 
@@ -123,8 +130,10 @@ fn a_slow_runner_still_gates_competitors_and_missing_budgets() {
         CompetitorResult::Measured(TimeSummary {
             median_ns: 9_000,
             p95_ns: 9_000,
+            p75_ns: None,
             min_ns: 9_000,
             iterations: 1,
+            calibration_ns: None,
         }),
     );
     r.add_competitors(&[CompetitorRun {

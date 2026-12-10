@@ -4,7 +4,7 @@
 use crate::budget::{Budget, Budgets, Finding, Stat};
 use crate::docs_table;
 use crate::raw::browser_cells;
-use crate::runner::{Gate, Verdict};
+use crate::runner::{Gate, Runner, Verdict};
 use crate::schema::{CompetitorEntry, CompetitorResult, Measurement, Provenance, Report};
 use crate::stats::basis_points;
 use std::fmt::Write as _;
@@ -71,6 +71,7 @@ fn mentions(finding: &Finding, metric: &str) -> bool {
         Finding::NoBudget(m)
         | Finding::UnknownMetric(m)
         | Finding::WrongStat(m)
+        | Finding::Uncalibrated(m)
         | Finding::OverBudget { metric: m, .. }
         | Finding::OverCeiling { metric: m, .. }
         | Finding::SlowerThan { metric: m, .. } => m == metric,
@@ -83,12 +84,20 @@ fn ours_row(
     name: &str,
     m: &Measurement,
     budget: Option<&Budget>,
-    floor_ns: u64,
+    runner: &Runner,
     report: &Report,
     gate: &Gate,
 ) {
     let (median, p95) = match m {
-        Measurement::Time(t) => (human_ns(t.median_ns), human_ns(t.p95_ns)),
+        Measurement::Time(t) => {
+            let judged = t.calibration_ns.map_or_else(String::new, |c| {
+                format!(" ({} cal.)", human_ns(runner.calibrated(t.median_ns, c)))
+            });
+            (
+                format!("{}{judged}", human_ns(t.median_ns)),
+                human_ns(t.p95_ns),
+            )
+        }
         Measurement::Size { bytes } => (format!("{bytes} B"), "-".to_owned()),
     };
     let budget = budget.map_or_else(
@@ -100,7 +109,7 @@ fn ours_row(
             format!(
                 "{} <= {}{ceiling}",
                 b.stat.label(),
-                human(b.allowed(floor_ns), b.stat)
+                human(b.allowed(runner.floor_ns), b.stat)
             )
         },
     );
@@ -156,15 +165,7 @@ pub fn render(report: &Report, budgets: &Budgets, gate: &Gate) -> String {
     rows.sort_by_key(|(name, _)| reading_order(name));
     for (name, m) in rows {
         let budget = budgets.budget.get(name);
-        ours_row(
-            &mut out,
-            name,
-            m,
-            budget,
-            budgets.runner.floor_ns,
-            report,
-            gate,
-        );
+        ours_row(&mut out, name, m, budget, &budgets.runner, report, gate);
     }
     let theirs_only: Vec<_> = report
         .competitors
@@ -214,10 +215,11 @@ fn runner_line(budgets: &Budgets, verdict: Verdict) -> String {
     );
     match verdict {
         Verdict::Gated { measured_ns } => format!(
-            "Runner reference {} (baseline {}, slow above {factor} x): budgets gate; noise floor \
-             {}.",
+            "Runner reference {} (baseline {}, slow above {factor} x): budgets gate on medians \
+             calibrated to a {} calibration baseline (cal.); noise floor {}.",
             human_ns(measured_ns),
             human_ns(r.reference_ns),
+            human_ns(r.calibration_ns),
             human_ns(r.floor_ns)
         ),
         Verdict::SlowRunner { measured_ns } => format!(
